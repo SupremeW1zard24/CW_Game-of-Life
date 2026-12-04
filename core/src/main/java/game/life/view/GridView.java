@@ -7,10 +7,10 @@ import game.life.model.CellModel;
 import game.life.model.GridModel;
 
 public class GridView {
-    private GridModel gridModel;
-    private float cellSize;
-    private ShapeRenderer shapeRenderer;
-    private OrthographicCamera camera;
+    private final GridModel gridModel;
+    private final float cellSize;
+    private final ShapeRenderer shapeRenderer;
+    private final OrthographicCamera camera;
 
     public GridView(GridModel gridModel, float cellSize){
         this.gridModel = gridModel;
@@ -36,15 +36,14 @@ public class GridView {
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         for (int y = 0; y < gridModel.getHeight(); y++){
             for (int x = 0; x < gridModel.getWidth(); x++){
-                CellView.drawBorder(shapeRenderer, x * cellSize, y * cellSize, cellSize);            }
+                CellView.drawBorder(shapeRenderer, x * cellSize, y * cellSize, cellSize);
+            }
         }
-
         shapeRenderer.end();
     }
 
 
     public void dispose() {
-
         shapeRenderer.dispose();
     }
 

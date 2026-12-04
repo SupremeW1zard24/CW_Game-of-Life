@@ -1,5 +1,4 @@
 package game.life.model;
-// ShapeRender
 
 import com.badlogic.gdx.math.MathUtils;
 import java.util.ArrayList;
@@ -18,8 +17,6 @@ public class GridModel {
             for (int x = 0; x < width; x++){
                 currentGrid[y * width + x] =  new CellModel(MathUtils.randomBoolean());
                 nextGrid[y * width + x] = new CellModel(false);
-//               setNextAt(new CellModel(MathUtils.randomBoolean()), x, y); // убр
-//               setNextAt(new CellModel(false), y, x); // убр один
 
             }
         }
@@ -39,15 +36,6 @@ public class GridModel {
         return aliveNeighbours;
     }
 
-
-//    public void setCurrentAt(CellModel cellModel, int x, int y){
-//        currentGrid[y * width + x] = cellModel;
-//    }
-
-//    public void setNextAt(CellModel cellModel, int x, int y){
-//        nextGrid[y * width + x] = cellModel;
-//    }
-
     public CellModel getCurrentAt(int x, int y){
         return currentGrid[y * width + x];
     }
@@ -57,13 +45,6 @@ public class GridModel {
     }
 
 
-
-//    private CellModel
-//    public void setNextAt() {}
-//    public void setCurrentAt(){}
-//    public void update(){}
-//    public int getAliveNeighboursCountAt(int x, int y){}
-//    private CellModel[] int getAliveNeighboursAt(){} // ?
 
     public int getWidth(){return this.width;}
 
@@ -76,23 +57,21 @@ public class GridModel {
                 CellModel currentCell = getCurrentAt(x, y);
                 CellModel nextCell = getNextAt(x, y);
                 int aliveNeighboursCount = getAliveNeighboursAt(x, y).size();
-                if (currentCell.isAlive() == true) {
+                if (currentCell.isAlive()) {
                     boolean willSurvive = currentCell.survivalGenome[aliveNeighboursCount];
-                    if (willSurvive == true){
+                    if (willSurvive){
                         nextCell.copyFrom(currentCell);
                     } else {
                         nextCell.setAlive(false);
                     }
                 } else {
                     boolean willBeBorn = currentCell.birthGenome[aliveNeighboursCount];
-                    if (willBeBorn == true) {
+                    if (willBeBorn) {
                         nextCell.setAlive(true);
                     } else {
                         nextCell.setAlive(false);
                     }
                 }
-//                ArrayList<CellModel> aliveNeighbours = getAliveNeighboursAt(x, y);
-//                int aliveNeighboursCount = aliveNeighbours.size();
             }
         }
         CellModel[] temp = currentGrid;
