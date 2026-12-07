@@ -20,7 +20,7 @@ public class CameraController extends InputAdapter {
 
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-        if (button == Input.Buttons.LEFT) {
+        if (button == Input.Buttons.RIGHT) {
             lastX = screenX;
             lastY = screenY;
             isDragging = true;
@@ -46,7 +46,7 @@ public class CameraController extends InputAdapter {
 
     @Override
     public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-        if (button == Input.Buttons.LEFT) {
+        if (button == Input.Buttons.RIGHT) {
             isDragging = false;
             return true;
         }

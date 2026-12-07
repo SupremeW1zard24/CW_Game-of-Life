@@ -15,7 +15,7 @@ public class GridModel {
 
         for (int y = 0; y < height; y++){
             for (int x = 0; x < width; x++){
-                currentGrid[y * width + x] =  new CellModel(MathUtils.randomBoolean());
+                currentGrid[y * width + x] =  new CellModel(MathUtils.randomBoolean(0.13f));
                 nextGrid[y * width + x] = new CellModel(false);
 
             }

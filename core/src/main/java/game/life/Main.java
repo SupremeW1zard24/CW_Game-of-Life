@@ -15,6 +15,7 @@ import com.kotcrab.vis.ui.widget.VisTable;
 import com.kotcrab.vis.ui.widget.VisTextButton;
 import com.kotcrab.vis.ui.widget.VisWindow;
 import game.life.controller.CameraController;
+import game.life.controller.GridController;
 import game.life.model.GridModel;
 import game.life.view.GridView;
 
@@ -27,6 +28,7 @@ public class Main extends ApplicationAdapter {
     private float stepInterval = 0.2f;
     private boolean isPaused = false;
     private CameraController cameraController;
+    private GridController gridController;
 
     @Override
     public void create () {
@@ -46,7 +48,14 @@ public class Main extends ApplicationAdapter {
             gridHeight * cellSize
         );
 
+        gridController = new GridController(gridModel, gridView.getCamera(), cellSize);
+
         InputMultiplexer multiplexer = new InputMultiplexer();
+        multiplexer.addProcessor(stage);
+        multiplexer.addProcessor(cameraController);
+        multiplexer.addProcessor(gridController);
+        Gdx.input.setInputProcessor(multiplexer);
+
         multiplexer.addProcessor(stage);
         multiplexer.addProcessor(cameraController);
         Gdx.input.setInputProcessor(multiplexer);
@@ -64,23 +73,27 @@ public class Main extends ApplicationAdapter {
             }
         });
         root.add(pauseButton).padTop(10f).padLeft(10f);
-//
-//        final VisTextButton textButton = new VisTextButton("click me!");
-//        textButton.addListener(new ChangeListener() {
-//            @Override
-//            public void changed (ChangeEvent event, Actor actor) {
-//                textButton.setText("clicked");
-//                Dialogs.showOKDialog(stage, "message", "good job!");
-//        }
-//        });
-//
-//        VisWindow window = new VisWindow("example window");
-//        window.add("this is a simple VisUI window").padTop(5f).row();
-//        window.add(textButton).pad(10f);
-//        window.pack();
-//        window.centerWindow();
-//        stage.addActor(window.fadeIn());
 
+        final VisTextButton drawButton = createDrawButton(pauseButton);
+        root.add(drawButton).padTop(10f).padLeft(10f);
+    }
+
+    private VisTextButton createDrawButton(VisTextButton pauseButton) {
+        final VisTextButton drawButton = new VisTextButton("Draw: OFF");
+        drawButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                boolean newState = !gridController.isEnabled();
+                gridController.setEnabled(newState);
+                drawButton.setText(newState ? "Draw: ON" : "Draw: OFF");
+
+                if (newState && !isPaused) {
+                    isPaused = true;
+                    pauseButton.setText("Resume");
+                }
+            }
+        });
+        return drawButton;
     }
 
     @Override
