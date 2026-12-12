@@ -17,6 +17,4 @@ public class CellView {
         renderer.rect(x, y, size, size);
     }
 
-
-
 }

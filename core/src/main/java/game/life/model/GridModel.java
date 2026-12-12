@@ -1,11 +1,14 @@
 package game.life.model;
 
 import com.badlogic.gdx.math.MathUtils;
-import java.util.ArrayList;
 
 public class GridModel {
-    int width, height;
-    CellModel[] currentGrid, nextGrid;
+    private final int width;
+    private final int height;
+    private CellModel[] currentGrid;
+    private CellModel[] nextGrid;
+
+    private final CellModel[] aliveNeighboursBuffer = new CellModel[8];
 
     public GridModel(int width, int height) {
         this.width = width;
@@ -22,18 +25,22 @@ public class GridModel {
         }
     }
 
-    private ArrayList<CellModel> getAliveNeighboursAt(int x, int y){
-        ArrayList<CellModel> aliveNeighbours = new ArrayList<>();
-        for (int dx = -1; dx <= 1; dx++){
-            for (int dy = -1; dy <= 1; dy++){
-                if (dx == 0 && dy == 0) continue;
+    private int collectAliveNeighboursAt(int x, int y) {
+        int count = 0;
+        for (int dx = -1; dx <= 1; dx++) {
+            for (int dy = -1; dy <= 1; dy++) {
+                if (dx == 0 && dy == 0) {
+                    continue;
+                }
                 int nx = (x + dx + width) % width;
                 int ny = (y + dy + height) % height;
-                CellModel neighbours = getCurrentAt(nx, ny);
-                if (neighbours.isAlive()) aliveNeighbours.add(neighbours);
+                CellModel neighbour = getCurrentAt(nx, ny);
+                if (neighbour.isAlive()) {
+                    aliveNeighboursBuffer[count++] = neighbour;
+                }
             }
         }
-        return aliveNeighbours;
+        return count;
     }
 
     public CellModel getCurrentAt(int x, int y){
@@ -44,30 +51,34 @@ public class GridModel {
         return nextGrid[y * width + x];
     }
 
+    public int getWidth(){
+        return this.width;
+    }
 
-
-    public int getWidth(){return this.width;}
-
-    public int getHeight() {return  this.height;}
-
+    public int getHeight() {
+        return  this.height;
+    }
 
     public void update(){
-        for (int x = 0; x < width; x++){
-            for (int y = 0; y < height; y++){
+        for (int y = 0; y < height; y++){
+            for (int x = 0; x < width; x++){
                 CellModel currentCell = getCurrentAt(x, y);
                 CellModel nextCell = getNextAt(x, y);
-                int aliveNeighboursCount = getAliveNeighboursAt(x, y).size();
+                int aliveNeighboursCount = collectAliveNeighboursAt(x, y);
+
                 if (currentCell.isAlive()) {
-                    boolean willSurvive = currentCell.survivalGenome[aliveNeighboursCount];
+                    boolean willSurvive = currentCell.canSurvive(aliveNeighboursCount);
                     if (willSurvive){
                         nextCell.copyFrom(currentCell);
                     } else {
                         nextCell.setAlive(false);
                     }
+
                 } else {
-                    boolean willBeBorn = currentCell.birthGenome[aliveNeighboursCount];
-                    if (willBeBorn) {
-                        nextCell.setAlive(true);
+                    if (currentCell.canBeBirth(aliveNeighboursCount) && aliveNeighboursCount > 0) {
+                        CellModel parentA = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
+                        CellModel parentB = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
+                        nextCell.inheritFrom(parentA, parentB);
                     } else {
                         nextCell.setAlive(false);
                     }

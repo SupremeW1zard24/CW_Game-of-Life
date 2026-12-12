@@ -56,10 +56,6 @@ public class Main extends ApplicationAdapter {
         multiplexer.addProcessor(gridController);
         Gdx.input.setInputProcessor(multiplexer);
 
-        multiplexer.addProcessor(stage);
-        multiplexer.addProcessor(cameraController);
-        Gdx.input.setInputProcessor(multiplexer);
-
         VisTable root = new VisTable();
         root.setFillParent(true);
         stage.addActor(root);
