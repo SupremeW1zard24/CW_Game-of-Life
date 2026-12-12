@@ -1,12 +1,15 @@
 package game.life.view;
 
 import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
-import game.life.model.CellModel;
+import com.badlogic.gdx.math.MathUtils;
 import game.life.model.GridModel;
 
 public class GridView {
+    private static final Color GRID_LINE_COLOR = new Color(0.14f, 0.16f, 0.19f, 1f);
+
     private final GridModel gridModel;
     private final float cellSize;
     private final ShapeRenderer shapeRenderer;
@@ -25,19 +28,38 @@ public class GridView {
         camera.update();
         shapeRenderer.setProjectionMatrix(camera.combined);
 
+        float halfWidth = (camera.viewportWidth * camera.zoom) * 0.5f;
+        float halfHeight = (camera.viewportHeight * camera.zoom) * 0.5f;
+
+        int startX = MathUtils.clamp((int) ((camera.position.x - halfWidth) / cellSize) - 1, 0, gridModel.getWidth());
+        int endX = MathUtils.clamp((int) ((camera.position.x + halfWidth) / cellSize) + 1, 0, gridModel.getWidth());
+        int startY = MathUtils.clamp((int) ((camera.position.y - halfHeight) / cellSize) - 1, 0, gridModel.getHeight());
+        int endY = MathUtils.clamp((int) ((camera.position.y + halfHeight) / cellSize) + 1, 0, gridModel.getHeight());
+
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        for (int y = 0; y < gridModel.getHeight(); y++){
-            for (int x = 0; x < gridModel.getWidth(); x++){
+        for (int y = startY; y < endY; y++){
+            for (int x = startX; x < endX; x++){
                 int cell = gridModel.getCurrentAt(x, y);
                 CellView.drawFill(shapeRenderer, cell, x * cellSize, y * cellSize, cellSize);
             }
         }
         shapeRenderer.end();
+
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-        for (int y = 0; y < gridModel.getHeight(); y++){
-            for (int x = 0; x < gridModel.getWidth(); x++){
-                CellView.drawBorder(shapeRenderer, x * cellSize, y * cellSize, cellSize);
-            }
+        shapeRenderer.setColor(GRID_LINE_COLOR);
+
+        float lineStartX = startX * cellSize;
+        float lineEndX = endX * cellSize;
+        float lineStartY = startY * cellSize;
+        float lineEndY = endY * cellSize;
+
+        for (int x = startX; x <= endX; x++) {
+            float posX = x * cellSize;
+            shapeRenderer.line(posX, lineStartY, posX, lineEndY);
+        }
+        for (int y = startY; y <= endY; y++) {
+            float posY = y * cellSize;
+            shapeRenderer.line(lineStartX, posY, lineEndX, posY);
         }
         shapeRenderer.end();
     }

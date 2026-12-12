@@ -103,7 +103,7 @@ public class Main extends ApplicationAdapter {
 
     @Override
     public void render () {
-        ScreenUtils.clear(0.08f, 0.09f, 0.011f, 1f);
+        ScreenUtils.clear(0.08f, 0.09f, 0.11f, 1f);
         if (!isPaused) {
             timer += Gdx.graphics.getDeltaTime();
             if (timer >= stepInterval) {
