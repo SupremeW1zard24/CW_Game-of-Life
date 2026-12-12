@@ -19,8 +19,11 @@ public class GridView {
         this.gridModel = gridModel;
         this.cellSize = cellSize;
         this.shapeRenderer = new ShapeRenderer();
+
         camera = new OrthographicCamera();
         camera.setToOrtho(false, Gdx.graphics.getWidth(), Gdx.graphics.getHeight());
+        camera.position.set((gridModel.getWidth() * cellSize) * 0.5f, (gridModel.getHeight() * cellSize) * 0.5f, 0f);
+        camera.update();
     }
 
     public void render(){
@@ -69,7 +72,9 @@ public class GridView {
     }
 
     public void resize(int width, int height) {
-        camera.setToOrtho(false, width, height);
+        camera.viewportWidth = width;
+        camera.viewportHeight = height;
+        camera.update();
     }
 
     public OrthographicCamera getCamera() {
