@@ -2,26 +2,23 @@ package game.life.model;
 
 import com.badlogic.gdx.math.MathUtils;
 
-public class GridModel {
+public final class GridModel {
     private final int width;
     private final int height;
-    private CellModel[] currentGrid;
-    private CellModel[] nextGrid;
+    private int[] currentGrid;
+    private int[] nextGrid;
 
-    private final CellModel[] aliveNeighboursBuffer = new CellModel[8];
+    private final int[] aliveNeighboursBuffer = new int[8];
 
     public GridModel(int width, int height) {
         this.width = width;
         this.height = height;
-        currentGrid = new CellModel[width * height];
-        nextGrid = new CellModel[width * height];
+        currentGrid = new int[width * height];
+        nextGrid = new int[width * height];
 
-        for (int y = 0; y < height; y++){
-            for (int x = 0; x < width; x++){
-                currentGrid[y * width + x] =  new CellModel(MathUtils.randomBoolean(0.13f));
-                nextGrid[y * width + x] = new CellModel(false);
-
-            }
+        for (int i = 0; i < width * height; i++) {
+            currentGrid[i] = CellModel.createDefault(MathUtils.randomBoolean(0.23f));
+            nextGrid[i] = CellModel.createDefault(false);
         }
     }
 
@@ -34,8 +31,8 @@ public class GridModel {
                 }
                 int nx = (x + dx + width) % width;
                 int ny = (y + dy + height) % height;
-                CellModel neighbour = getCurrentAt(nx, ny);
-                if (neighbour.isAlive()) {
+                int neighbour = currentGrid[ny * width + nx];
+                if (CellModel.isAlive(neighbour)) {
                     aliveNeighboursBuffer[count++] = neighbour;
                 }
             }
@@ -43,12 +40,21 @@ public class GridModel {
         return count;
     }
 
-    public CellModel getCurrentAt(int x, int y){
+    public int getCurrentAt(int x, int y){
         return currentGrid[y * width + x];
     }
 
-    public CellModel getNextAt(int x, int y){
+    public int getNextAt(int x, int y){
         return nextGrid[y * width + x];
+    }
+
+    public boolean isAliveAt(int x, int y) {
+        return CellModel.isAlive(currentGrid[y * width + x]);
+    }
+
+    public void setAliveAt(int x, int y, boolean alive) {
+        int idx = y * width + x;
+        currentGrid[idx] = CellModel.setAlive(currentGrid[idx], alive);
     }
 
     public int getWidth(){
@@ -61,36 +67,29 @@ public class GridModel {
 
     public void update(){
         for (int y = 0; y < height; y++){
+            int row = y * width;
             for (int x = 0; x < width; x++){
-                CellModel currentCell = getCurrentAt(x, y);
-                CellModel nextCell = getNextAt(x, y);
+                int idx = row + x;
+                int currentCell = currentGrid[idx];
                 int aliveNeighboursCount = collectAliveNeighboursAt(x, y);
 
-                if (currentCell.isAlive()) {
-                    boolean willSurvive = currentCell.canSurvive(aliveNeighboursCount);
-                    if (willSurvive){
-                        nextCell.copyFrom(currentCell);
-                    } else {
-                        nextCell.setAlive(false);
-                    }
-
+                if (CellModel.isAlive(currentCell)) {
+                    nextGrid[idx] = CellModel.canSurvive(currentCell, aliveNeighboursCount)
+                        ? currentCell : CellModel.setAlive(currentCell, false);
                 } else {
-                    if (currentCell.canBeBirth(aliveNeighboursCount) && aliveNeighboursCount > 0) {
-                        CellModel parentA = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
-                        CellModel parentB = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
-                        nextCell.inheritFrom(parentA, parentB);
+                    if (CellModel.canBeBirth(currentCell, aliveNeighboursCount) && aliveNeighboursCount > 0) {
+                        int parentA = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
+                        int parentB = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
+                        nextGrid[idx] = CellModel.inheritFrom(parentA, parentB);
                     } else {
-                        nextCell.setAlive(false);
+                        nextGrid[idx] = CellModel.setAlive(currentCell, false);
                     }
                 }
             }
         }
-        CellModel[] temp = currentGrid;
+        int[] temp = currentGrid;
         currentGrid = nextGrid;
         nextGrid = temp;
     }
-
-
-
 
 }

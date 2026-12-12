@@ -3,58 +3,43 @@ package game.life.model;
 import com.badlogic.gdx.math.MathUtils;
 
 public class CellModel {
-    public static final int DEFAULT_SURVIVAL_MASK = (1 << 2) | (1 << 3);
-    public static final int DEFAULT_BIRTH_MASK = (1 << 3);
-    public static final int GENOME_MASK = 0x1FF;
+    public static final int ALIVE = 1;
+    public static final int CAN_REPRODUCE = 1 << 1;
 
-    private boolean isAlive;
-    private boolean canReproduce;
-    private int survivalGenomeMask;
-    private int birthGenomeMask;
+    public static final int SURVIVAL_SHIFT = 2;
+    public static final int BIRTH_SHIFT = 11;
 
-    public CellModel(boolean isAlive, boolean canReproduce, int survivalGenomeMask, int birthGenomeMask){
-        this.isAlive = isAlive;
-        this.canReproduce = canReproduce;
-        this.survivalGenomeMask = survivalGenomeMask & GENOME_MASK;
-        this.birthGenomeMask = birthGenomeMask & GENOME_MASK;
+    public static final int DEFAULT_SURVIVAL_MASK = ((1 << 2) | (1 << 3)) << SURVIVAL_SHIFT;
+    public static final int DEFAULT_BIRTH_MASK = (1 << 3) << BIRTH_SHIFT;
+    public static final int GENOME_MASK = 0x3FFFF << SURVIVAL_SHIFT;
+
+    private CellModel() {}
+
+    public static int createDefault(boolean isAlive) {
+        return DEFAULT_SURVIVAL_MASK | DEFAULT_BIRTH_MASK | CAN_REPRODUCE | (isAlive ? ALIVE : 0);
     }
 
-    public CellModel(boolean isAlive) {
-        this(isAlive, true, DEFAULT_SURVIVAL_MASK, DEFAULT_BIRTH_MASK);
+    public static int inheritFrom(int parentA, int parentB) {
+        int diff = (parentA ^ parentB) & GENOME_MASK;
+        int randomMask = MathUtils.random(0x3FFFF) << SURVIVAL_SHIFT;
+        int childDna = (parentA ^ (diff & randomMask)) & GENOME_MASK;
+        return childDna | CAN_REPRODUCE | ALIVE;
     }
 
-    public void copyFrom(CellModel other){
-        this.isAlive = other.isAlive;
-        this.canReproduce = other.canReproduce;
-        this.survivalGenomeMask = other.survivalGenomeMask;
-        this.birthGenomeMask = other.birthGenomeMask;
+    public static boolean canSurvive(int cell, int aliveNeighboursCount) {
+        return (cell & (1 << (SURVIVAL_SHIFT + aliveNeighboursCount))) != 0;
     }
 
-    public void inheritFrom(CellModel parentA, CellModel parentB) {
-        int survivalDiff = parentA.survivalGenomeMask ^ parentB.survivalGenomeMask;
-        this.survivalGenomeMask = (parentA.survivalGenomeMask ^ (survivalDiff & MathUtils.random(GENOME_MASK))) & GENOME_MASK;
-
-        int birthDiff = parentA.birthGenomeMask ^ parentB.birthGenomeMask;
-        this.birthGenomeMask = (parentA.birthGenomeMask ^ (birthDiff & MathUtils.random(GENOME_MASK))) & GENOME_MASK;
-
-        this.isAlive = true;
-        this.canReproduce = true;
+    public static boolean canBeBirth(int cell, int aliveNeighboursCount) {
+        return (cell & (1 << (BIRTH_SHIFT + aliveNeighboursCount))) != 0;
     }
 
-    public boolean canSurvive(int aliveNeighboursCount) {
-        return (survivalGenomeMask & (1 << aliveNeighboursCount)) != 0;
+    public static int setAlive(int cell, boolean alive){
+        return alive ? (cell | ALIVE) : (cell & ~ALIVE);
     }
 
-    public boolean canBeBirth(int aliveNeighboursCount) {
-        return (birthGenomeMask & (1 << aliveNeighboursCount)) != 0;
-    }
-
-    public void setAlive(boolean isAlive){
-        this.isAlive = isAlive;
-    }
-
-    public boolean isAlive() {
-        return isAlive;
+    public static boolean isAlive(int cell) {
+        return (cell & ALIVE) != 0;
     }
 
 

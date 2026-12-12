@@ -3,6 +3,7 @@ package game.life.controller;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
 import game.life.model.CellModel;
 import game.life.model.GridModel;
@@ -13,6 +14,8 @@ public class GridController extends InputAdapter {
     private final float cellSize;
     private final Vector3 worldPos = new Vector3();
 
+    private int gridX;
+    private int gridY;
     private boolean isEnabled = false;
     private boolean paintState = true;
     private boolean isPainting = false;
@@ -40,11 +43,9 @@ public class GridController extends InputAdapter {
             return  false;
         }
 
-        CellModel cell = getCellAt(screenX, screenY);
-
-        if (cell != null) {
-            paintState = !cell.isAlive();
-            cell.setAlive(paintState);
+        if (updateGridCoords(screenX, screenY)) {
+            paintState = !gridModel.isAliveAt(gridX, gridY);
+            gridModel.setAliveAt(gridX, gridY, paintState);
             isPainting = true;
             return true;
         }
@@ -55,9 +56,8 @@ public class GridController extends InputAdapter {
     public boolean touchDragged(int screenX, int screenY, int pointer) {
         if (!isEnabled || !isPainting) return false;
 
-        CellModel cell = getCellAt(screenX, screenY);
-        if (cell != null) {
-            cell.setAlive(paintState);
+        if (updateGridCoords(screenX, screenY)) {
+            gridModel.setAliveAt(gridX, gridY, paintState);
             return true;
         }
         return false;
@@ -72,18 +72,19 @@ public class GridController extends InputAdapter {
         return false;
     }
 
-    private CellModel getCellAt(int screenX, int screenY) {
+    private boolean updateGridCoords(int screenX, int screenY) {
         worldPos.set(screenX, screenY, 0);
         camera.unproject(worldPos);
 
-        int x = (int) (worldPos.x / cellSize);
-        int y = (int) (worldPos.y / cellSize);
+        int x = (int) Math.floor(worldPos.x / cellSize);
+        int y = (int) Math.floor(worldPos.y / cellSize);
 
-        if (x >= 0 && x < gridModel.getWidth() && y >= 0 && y < gridModel.getHeight()) {
-            return gridModel.getCurrentAt(x, y);
+        if (x >= 0 && x < gridModel.getWidth() && y >= 0 && y < gridModel.getHeight()){
+            gridX = x;
+            gridY = y;
+            return true;
         }
-        return  null;
-
+        return false;
     }
 
 }

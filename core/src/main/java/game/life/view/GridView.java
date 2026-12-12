@@ -28,7 +28,7 @@ public class GridView {
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
         for (int y = 0; y < gridModel.getHeight(); y++){
             for (int x = 0; x < gridModel.getWidth(); x++){
-                CellModel cell = gridModel.getCurrentAt(x, y);
+                int cell = gridModel.getCurrentAt(x, y);
                 CellView.drawFill(shapeRenderer, cell, x * cellSize, y * cellSize, cellSize);
             }
         }
@@ -42,7 +42,6 @@ public class GridView {
         shapeRenderer.end();
     }
 
-
     public void dispose() {
         shapeRenderer.dispose();
     }
@@ -54,7 +53,5 @@ public class GridView {
     public OrthographicCamera getCamera() {
         return camera;
     }
-
-
 
 }
