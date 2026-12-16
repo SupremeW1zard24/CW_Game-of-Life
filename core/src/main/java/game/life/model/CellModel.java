@@ -5,41 +5,38 @@ import com.badlogic.gdx.math.MathUtils;
 public final class CellModel {
     public static final int ALIVE_BIT = 1;
 
-    public static final int SURVIVAL_SHIFT = 1;
-    public static final int SURVIVAL_MASK = 0x1FF << SURVIVAL_SHIFT; // биты 1-9
+    public static final int FERTILITY_SHIFT = 1;
+    public static final int FERTILITY_MASK = 0x3F << FERTILITY_SHIFT;   // биты 1-6: скорость размножения (0..6)
 
-    public static final int BIRTH_SHIFT = 10;
-    public static final int BIRTH_MASK = 0x1FF << BIRTH_SHIFT;       // биты 10-18
+    public static final int IMMUNITY_SHIFT = 7;
+    public static final int IMMUNITY_MASK = 0x3F << IMMUNITY_SHIFT;     // биты 7-12: иммунитет к вирусу (0..6)
 
-    public static final int GENOME_MASK = SURVIVAL_MASK | BIRTH_MASK; // биты 1-18
+    public static final int RESILIENCE_SHIFT = 13;
+    public static final int RESILIENCE_MASK = 0x3F << RESILIENCE_SHIFT; // биты 13-18: устойчивость и срок жизни (0..6)
+
+    public static final int GENOME_MASK = FERTILITY_MASK | IMMUNITY_MASK | RESILIENCE_MASK;
 
     public static final int AGE_SHIFT = 20;
     public static final int MAX_AGE = 255;
-    public static final int AGE_MASK = MAX_AGE << AGE_SHIFT;         // биты 20-27
+    public static final int AGE_MASK = MAX_AGE << AGE_SHIFT;            // биты 20-27
 
-    private static final int DEFAULT_SURVIVAL_BITS = (1 << 2) | (1 << 3); // S23
-    private static final int DEFAULT_BIRTH_BITS = (1 << 3);
+    public static final int VIRUS_SHIFT = 28;
+    public static final int MAX_VIRUS_TIMER = 15;
+    public static final int VIRUS_MASK = MAX_VIRUS_TIMER << VIRUS_SHIFT;
 
-    private static final int MUTABLE_BIRTH_MASK = 0x1F8 << BIRTH_SHIFT; // биты 3..8 в блоке рождения
+    private static final int DEFAULT_GENOME = (0b001111 << FERTILITY_SHIFT) | (0b000001 << IMMUNITY_SHIFT)
+        | (0b000011 << RESILIENCE_SHIFT);
+
     private CellModel() {}
 
     public static int createDefault(boolean alive) {
-       int cell = (DEFAULT_SURVIVAL_BITS << SURVIVAL_SHIFT) | (DEFAULT_BIRTH_BITS << BIRTH_SHIFT);
-       return alive ? (cell | ALIVE_BIT) : cell;
-    }
-
-    private static int randomMutableBitPosition() {
-        int slot = MathUtils.random(14);
-        if (slot < 9) {
-            return SURVIVAL_SHIFT + slot;
-        }
-        return BIRTH_SHIFT + 3 + (slot - 9);
+        return alive ? (DEFAULT_GENOME | ALIVE_BIT) : DEFAULT_GENOME;
     }
 
     public static int createMutatedDefault(boolean alive, int mutationCount) {
         int cell = createDefault(alive);
         for (int i = 0; i < mutationCount; i++) {
-            int randomBit = randomMutableBitPosition();
+            int randomBit = 1 + MathUtils.random(17);
             cell ^= (1 << randomBit);
         }
         return cell;
@@ -53,7 +50,7 @@ public final class CellModel {
         if (alive) {
             return cell | ALIVE_BIT;
         }
-        return cell & ~(ALIVE_BIT | AGE_MASK);
+        return cell & ~(ALIVE_BIT | AGE_MASK | VIRUS_MASK);
     }
 
     public static int getAge(int cell) {
@@ -68,25 +65,87 @@ public final class CellModel {
         return (cell & ~AGE_MASK) | (age << AGE_SHIFT);
     }
 
-    public static boolean canSurvive(int cell, int neighbours) {
-        if (neighbours < 0 || neighbours > 8) {
-            return false;
-        }
-        return (cell & (1 << (SURVIVAL_SHIFT + neighbours))) != 0;
+    public static int getFertility(int cell) {
+        return Integer.bitCount(cell & FERTILITY_MASK);
     }
 
-    public static boolean canBeBirth(int cell, int neighbours) {
-        if (neighbours < 0 || neighbours > 8) {
-            return false;
-        }
-        return (cell & (1 << (BIRTH_SHIFT + neighbours))) != 0;
+    public static int getImmunity(int cell) {
+        return Integer.bitCount(cell & IMMUNITY_MASK);
     }
 
-    public static boolean isTooOld(int cell, int baseMaxLifespan) {
-        int genomeBits = Integer.bitCount(cell & GENOME_MASK);
-        int extraGenes = Math.max(0, genomeBits - 3);
-        int effectiveMaxAge = Math.max(5, baseMaxLifespan - extraGenes * 6);
-        return getAge(cell) >= effectiveMaxAge;
+    public static int getResilience(int cell) {
+        return Integer.bitCount(cell & RESILIENCE_MASK);
+    }
+
+    public static int getEffectiveMaxAge(int cell, int baseMaxLifespan, int metabolicCostFactor) {
+        int fertility = getFertility(cell);
+        int immunity = getImmunity(cell);
+        int resilience = getResilience(cell);
+
+        int bonus = resilience * 4;
+        int cost = (fertility + immunity) * metabolicCostFactor;
+        return Math.max(5, baseMaxLifespan + bonus - cost);
+    }
+
+    public static boolean isTooOld(int cell, EvolutionConfig config) {
+        return getAge(cell) >= getEffectiveMaxAge(cell, config.getMaxLifespan(), config.getMetabolicCost());
+    }
+
+    public static boolean canSurvive(int cell, int neighbours, EvolutionConfig config) {
+        if (neighbours < 2 || neighbours > 4) {
+            return false;
+        }
+        if (neighbours == 2 || neighbours == 3) {
+            return true;
+        }
+        int resilience = getResilience(cell);
+        if (resilience < 3) {
+            return false;
+        }
+        float baseChance = 0.35f + (resilience - 3) * 0.20f;
+        return MathUtils.randomBoolean(baseChance * config.getCrowdSurvivalFactor());
+    }
+
+    public static boolean canBirthWithFertility(int avgFertility, int healthyNeighbours, EvolutionConfig config) {
+        if (healthyNeighbours == 3) {
+            float chance = 0.55f + (avgFertility / 6f) * 0.40f;
+            return MathUtils.randomBoolean(chance);
+        }
+        if (healthyNeighbours == 2 && avgFertility >= 4) {
+            float scale = (avgFertility - 3) / 3f;
+            return MathUtils.randomBoolean(config.getTwoNeighbourBirthChance() * scale);
+        }
+        if (healthyNeighbours == 4 && avgFertility >= 5) {
+            return MathUtils.randomBoolean(0.15f * config.getCrowdSurvivalFactor());
+        }
+        return false;
+    }
+
+    public static float getInfectionResistance(int cell) {
+        int immunity = getImmunity(cell);
+        return 1.0f - (immunity / 6f) * 0.85f;
+    }
+
+    public static int getVirusTimer(int cell) {
+        return (cell >>> VIRUS_SHIFT) & MAX_VIRUS_TIMER;
+    }
+
+    public static boolean isInfected(int cell) {
+        return isAlive(cell) && getVirusTimer(cell) > 0;
+    }
+
+    public static int infect(int cell, int duration) {
+        if (!isAlive(cell)) return cell;
+        int clamped = MathUtils.clamp(duration, 1, MAX_VIRUS_TIMER);
+        return (cell & ~VIRUS_MASK) | (clamped << VIRUS_SHIFT);
+    }
+
+    public static int tickVirus(int cell) {
+        int timer = getVirusTimer(cell);
+        if (timer <= 1) {
+            return setAlive(cell, false);
+        }
+        return (cell & ~VIRUS_MASK) | ((timer - 1) << VIRUS_SHIFT);
     }
 
     public static int evolveFromNeighbours(int[] neighbours, int count, EvolutionConfig config) {
@@ -154,16 +213,10 @@ public final class CellModel {
         }
 
         if (MathUtils.randomBoolean(mutationChance)) {
-            int randomBit = randomMutableBitPosition();
+            int randomBit = 1 + MathUtils.random(17);
             childGenome ^= (1 << randomBit);
         }
 
-        int maxActiveGenes = 4;
-        while (Integer.bitCount(childGenome) > maxActiveGenes) {
-            int randomBit = SURVIVAL_SHIFT + MathUtils.random(17);
-            childGenome &= ~(1 << randomBit);
-        }
-
-        return ALIVE_BIT | childGenome;
+        return ALIVE_BIT | (childGenome & GENOME_MASK);
     }
 }

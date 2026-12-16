@@ -7,6 +7,8 @@ public final class GridModel {
     private int height;
     private int[] currentGrid;
     private int[] nextGrid;
+    private boolean hasInfectedNeighbour;
+    private int healthyNeighboursCount;
 
     private final EvolutionConfig config;
     private final int[] aliveNeighboursBuffer = new int[8];
@@ -36,18 +38,79 @@ public final class GridModel {
     }
 
     public void randomize() {
-        float density = config.getInitialDensity();
-        float mutantRatio = config.getInitialMutantRatio();
+        clear();
 
-        for (int i = 0; i < currentGrid.length; i++) {
-            boolean alive = MathUtils.randomBoolean(density);
-            if (alive && MathUtils.randomBoolean(mutantRatio)) {
-                currentGrid[i] = CellModel.createMutatedDefault(true, MathUtils.random(1, 2));
-            } else {
-                currentGrid[i] = CellModel.createDefault(alive);
-            }
-            nextGrid[i] = CellModel.createDefault(false);
+        float density = config.getInitialDensity();
+        if (density <= 0f) {
+            return;
         }
+
+        float mutantRatio = config.getInitialMutantRatio();
+        int clusterRadius = config.getClusterRadius();
+        float localDensity = config.getClusterLocalDensity();
+
+        double clusterArea = Math.PI * clusterRadius * clusterRadius;
+        int totalCells = width * height;
+        int clusterCount = Math.max(1, (int) Math.round((totalCells * density) / (clusterArea * localDensity)));
+
+        int maxCenterX = Math.max(clusterRadius, width - 1 - clusterRadius);
+        int maxCenterY = Math.max(clusterRadius, height - 1 - clusterRadius);
+        int radiusSq = clusterRadius * clusterRadius;
+
+        for (int c = 0; c < clusterCount; c++) {
+            int centerX = (clusterRadius <= maxCenterX)
+                ? MathUtils.random(clusterRadius, maxCenterX) : width / 2;
+            int centerY = (clusterRadius <= maxCenterY)
+                ? MathUtils.random(clusterRadius, maxCenterY) : height / 2;
+
+            for (int dy = -clusterRadius; dy <= clusterRadius; dy++) {
+                int ny = centerY + dy;
+                if (ny < 0 || ny >= height) {
+                    continue;
+                }
+
+                for (int dx = -clusterRadius; dx <= clusterRadius; dx++) {
+                    if (dx * dx + dy * dy > radiusSq) {
+                        continue;
+                    }
+
+                    int nx = centerX + dx;
+                    if (nx < 0 || nx >= width) {
+                        continue;
+                    }
+
+                    if (MathUtils.randomBoolean(localDensity)) {
+                        int idx = ny * width + nx;
+                        if (MathUtils.randomBoolean(mutantRatio)) {
+                            currentGrid[idx] = CellModel.createMutatedDefault(true, MathUtils.random(1, 3));
+                        } else {
+                            currentGrid[idx] = CellModel.createDefault(true);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private int countLocalNeighbours(int x, int y) {
+        int count = 0;
+        int minY = Math.max(0, y - 2);
+        int maxY = Math.min(height - 1, y + 2);
+        int minX = Math.max(0, x - 2);
+        int maxX = Math.min(width - 1, x + 2);
+
+        for (int ny = minY; ny <= maxY; ny++) {
+            int rowOffset = ny * width;
+            for (int nx = minX; nx <= maxX; nx++) {
+                if (nx == x && ny == y) {
+                    continue;
+                }
+                if (CellModel.isAlive(currentGrid[rowOffset + nx])) {
+                    count++;
+                }
+            }
+        }
+        return count;
     }
 
     public void clear() {
@@ -58,7 +121,9 @@ public final class GridModel {
     }
 
     private int collectAliveNeighbours(int x, int y) {
-        int count = 0;
+        int totalCount = 0;
+        healthyNeighboursCount = 0;
+        hasInfectedNeighbour = false;
 
         int minY = Math.max(0, y - 1);
         int maxY = Math.min(height - 1, y + 1);
@@ -73,24 +138,28 @@ public final class GridModel {
                 }
                 int neighbour = currentGrid[rowOffset + nx];
                 if (CellModel.isAlive(neighbour)) {
-                    aliveNeighboursBuffer[count++] = neighbour;
+                    totalCount++;
+                    if (CellModel.isInfected(neighbour)) {
+                        hasInfectedNeighbour = true;
+                    } else {
+                        aliveNeighboursBuffer[healthyNeighboursCount++] = neighbour;
+                    }
                 }
             }
         }
-        return count;
+        return totalCount;
     }
 
-    private boolean canBeBornFromNeighbours(int aliveCount) {
-        if (aliveCount < 2) {
+    private boolean canBeBornFromNeighbours(int healthyCount) {
+        if (healthyCount < 2) {
             return false;
         }
-        int votes = 0;
-        for (int i = 0; i < aliveCount; i++) {
-            if (CellModel.canBeBirth(aliveNeighboursBuffer[i], aliveCount)) {
-                votes++;
-            }
+        int totalFertility = 0;
+        for (int i = 0; i < healthyCount; i++) {
+            totalFertility += CellModel.getFertility(aliveNeighboursBuffer[i]);
         }
-        return votes * 2 >= aliveCount;
+        int avgFertility = Math.round((float) totalFertility / healthyCount);
+        return CellModel.canBirthWithFertility(avgFertility, healthyCount, config);
     }
 
     private int indexOf(int x, int y) {
@@ -139,7 +208,120 @@ public final class GridModel {
         this.nextGrid = newNext;
     }
 
+    public void triggerViralOutbreak(int radius) {
+        int[] center = findRandomLiveArea();
+        int cx = center[0];
+        int cy = center[1];
+        int rSq = radius * radius;
+        int duration = Math.max(3, config.getVirusDuration() + 1);
+
+        for (int dy = -radius; dy <= radius; dy++) {
+            int ny = cy + dy;
+            if (ny < 0 || ny >= height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                if (dx * dx + dy * dy > rSq) continue;
+                int nx = cx + dx;
+                if (nx < 0 || nx >= width) continue;
+
+                int idx = ny * width + nx;
+                if (CellModel.isAlive(currentGrid[idx]) && MathUtils.randomBoolean(0.85f)) {
+                    currentGrid[idx] = CellModel.infect(currentGrid[idx], duration);
+                }
+            }
+        }
+    }
+
+    public void triggerMeteorStrike(int radius) {
+        int[] center = findRandomLiveArea();
+        int cx = center[0];
+        int cy = center[1];
+        int rSq = radius * radius;
+
+        for (int dy = -radius; dy <= radius; dy++) {
+            int ny = cy + dy;
+            if (ny < 0 || ny >= height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                if (dx * dx + dy * dy > rSq) continue;
+                int nx = cx + dx;
+                if (nx < 0 || nx >= width) continue;
+
+                int idx = ny * width + nx;
+                currentGrid[idx] = CellModel.setAlive(currentGrid[idx], false);
+            }
+        }
+    }
+
+    public void triggerRadiationSurge(int radius) {
+        int[] center = findRandomLiveArea();
+        int cx = center[0];
+        int cy = center[1];
+        int rSq = radius * radius;
+
+        for (int dy = -radius; dy <= radius; dy++) {
+            int ny = cy + dy;
+            if (ny < 0 || ny >= height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                if (dx * dx + dy * dy > rSq) continue;
+                int nx = cx + dx;
+                if (nx < 0 || nx >= width) continue;
+
+                int idx = ny * width + nx;
+                int cell = currentGrid[idx];
+                if (CellModel.isAlive(cell)) {
+                    for (int bit = 1; bit <= 18; bit++) {
+                        if (MathUtils.randomBoolean(0.30f)) {
+                            cell ^= (1 << bit);
+                        }
+                    }
+                    currentGrid[idx] = cell;
+                }
+            }
+        }
+    }
+
+    public void triggerAgingWave(int radius, int agePenalty) {
+        int[] center = findRandomLiveArea();
+        int cx = center[0];
+        int cy = center[1];
+        int rSq = radius * radius;
+
+        for (int dy = -radius; dy <= radius; dy++) {
+            int ny = cy + dy;
+            if (ny < 0 || ny >= height) continue;
+            for (int dx = -radius; dx <= radius; dx++) {
+                if (dx * dx + dy * dy > rSq) continue;
+                int nx = cx + dx;
+                if (nx < 0 || nx >= width) continue;
+
+                int idx = ny * width + nx;
+                int cell = currentGrid[idx];
+                if (CellModel.isAlive(cell)) {
+                    for (int i = 0; i < agePenalty; i++) {
+                        cell = CellModel.incrementAge(cell);
+                    }
+                    currentGrid[idx] = cell;
+                }
+            }
+        }
+    }
+
+    private int[] findRandomLiveArea() {
+        for (int attempt = 0; attempt < 40; attempt++) {
+            int rx = MathUtils.random(0, width - 1);
+            int ry = MathUtils.random(0, height - 1);
+            if (CellModel.isAlive(currentGrid[ry * width + rx])) {
+                return new int[]{rx, ry};
+            }
+        }
+        return new int[]{width / 2, height / 2};
+    }
+
     public void update() {
+        float outbreakChance = config.getVirusOutbreakChance();
+        float spreadChance = config.getVirusSpreadChance();
+        int virusDuration = config.getVirusDuration();
+        int aliveTotal = 0;
+
         for (int y = 0; y < height; y++) {
             int rowOffset = y * width;
 
@@ -147,15 +329,51 @@ public final class GridModel {
                 int index = rowOffset + x;
                 int currentCell = currentGrid[index];
                 int aliveCount = collectAliveNeighbours(x, y);
+                int localPop = countLocalNeighbours(x, y);
 
                 if (CellModel.isAlive(currentCell)) {
-                    boolean survives = !CellModel.isTooOld(currentCell, config.getMaxLifespan())
-                        && CellModel.canSurvive(currentCell, aliveCount);
-                    nextGrid[index] = survives ? CellModel.incrementAge(currentCell)
-                        : CellModel.setAlive(currentCell, false);
+                    if (CellModel.isInfected(currentCell)) {
+                        int nextCell = CellModel.tickVirus(currentCell);
+                        nextGrid[index] = nextCell;
+                        if (CellModel.isAlive(nextCell)) {
+                            aliveTotal++;
+                        }
+                    } else {
+                        boolean survives = !CellModel.isTooOld(currentCell, config)
+                            && CellModel.canSurvive(currentCell, aliveCount, config);
+
+                        if (survives) {
+                            int agedCell = CellModel.incrementAge(currentCell);
+                            float resistance = CellModel.getInfectionResistance(agedCell);
+
+                            if (hasInfectedNeighbour) {
+                                float baseSpread = (localPop >= 7) ? 0.85f : spreadChance;
+                                float effectiveSpread = baseSpread * resistance;
+                                nextGrid[index] = MathUtils.randomBoolean(effectiveSpread)
+                                    ? CellModel.infect(agedCell, virusDuration)
+                                    : agedCell;
+                            } else {
+                                float effectiveOutbreak = (localPop >= 9)
+                                    ? outbreakChance * 250f * resistance
+                                    : 0f;
+                                nextGrid[index] = (effectiveOutbreak > 0f && MathUtils.randomBoolean(effectiveOutbreak))
+                                    ? CellModel.infect(agedCell, virusDuration)
+                                    : agedCell;
+                            }
+                            aliveTotal++;
+                        } else {
+                            nextGrid[index] = CellModel.setAlive(currentCell, false);
+                        }
+                    }
                 } else {
-                    if (aliveCount > 0 && canBeBornFromNeighbours(aliveCount)) {
-                        nextGrid[index] = CellModel.evolveFromNeighbours(aliveNeighboursBuffer, aliveCount, config);
+                    if (healthyNeighboursCount >= 2
+                        && localPop <= config.getMaxLocalPopulation()
+                        && canBeBornFromNeighbours(healthyNeighboursCount)) {
+                        int child = CellModel.evolveFromNeighbours(aliveNeighboursBuffer, healthyNeighboursCount, config);
+                        nextGrid[index] = child;
+                        if (CellModel.isAlive(child)) {
+                            aliveTotal++;
+                        }
                     } else {
                         nextGrid[index] = CellModel.setAlive(currentCell, false);
                     }
@@ -166,6 +384,27 @@ public final class GridModel {
         int[] temp = currentGrid;
         currentGrid = nextGrid;
         nextGrid = temp;
+
+        int minPopulation = Math.max(20, (int) (width * height * 0.003f));
+        if (aliveTotal < minPopulation) {
+            seedSpores(4);
+        }
+    }
+
+    private void seedSpores(int clusters) {
+        int radius = 3;
+        for (int c = 0; c < clusters; c++) {
+            int cx = MathUtils.random(radius, Math.max(radius, width - 1 - radius));
+            int cy = MathUtils.random(radius, Math.max(radius, height - 1 - radius));
+            for (int dy = -radius; dy <= radius; dy++) {
+                for (int dx = -radius; dx <= radius; dx++) {
+                    if (dx * dx + dy * dy <= radius * radius && MathUtils.randomBoolean(0.45f)) {
+                        int idx = (cy + dy) * width + (cx + dx);
+                        currentGrid[idx] = CellModel.createMutatedDefault(true, MathUtils.random(1, 4));
+                    }
+                }
+            }
+        }
     }
 
     public int getCurrentAt(int x, int y) {
@@ -192,5 +431,4 @@ public final class GridModel {
     public EvolutionConfig getConfig() {
         return config;
     }
-
 }

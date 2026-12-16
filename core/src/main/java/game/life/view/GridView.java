@@ -5,17 +5,18 @@ import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
+import game.life.model.EvolutionConfig;
 import game.life.model.GridModel;
 
 public class GridView {
-    private static final Color GRID_LINE_COLOR = new Color(0.14f, 0.16f, 0.19f, 1f);
+    private static final Color GRID_LINE_COLOR = new Color(0.11f, 0.15f, 0.14f, 1f);
 
     private final GridModel gridModel;
     private final float cellSize;
     private final ShapeRenderer shapeRenderer;
     private final OrthographicCamera camera;
 
-    public GridView(GridModel gridModel, float cellSize){
+    public GridView(GridModel gridModel, float cellSize) {
         this.gridModel = gridModel;
         this.cellSize = cellSize;
         this.shapeRenderer = new ShapeRenderer();
@@ -31,8 +32,7 @@ public class GridView {
         camera.update();
     }
 
-    public void render(){
-
+    public void render() {
         camera.update();
         shapeRenderer.setProjectionMatrix(camera.combined);
 
@@ -44,11 +44,13 @@ public class GridView {
         int startY = MathUtils.clamp((int) ((camera.position.y - halfHeight) / cellSize) - 1, 0, gridModel.getHeight());
         int endY = MathUtils.clamp((int) ((camera.position.y + halfHeight) / cellSize) + 1, 0, gridModel.getHeight());
 
+        EvolutionConfig config = gridModel.getConfig();
+
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        for (int y = startY; y < endY; y++){
-            for (int x = startX; x < endX; x++){
+        for (int y = startY; y < endY; y++) {
+            for (int x = startX; x < endX; x++) {
                 int cell = gridModel.getCurrentAt(x, y);
-                CellView.drawFill(shapeRenderer, cell, x * cellSize, y * cellSize, cellSize);
+                CellView.drawFill(shapeRenderer, cell, x * cellSize, y * cellSize, cellSize, config);
             }
         }
         shapeRenderer.end();
@@ -72,7 +74,6 @@ public class GridView {
             }
             shapeRenderer.end();
         }
-
     }
 
     public void dispose() {
@@ -88,5 +89,4 @@ public class GridView {
     public OrthographicCamera getCamera() {
         return camera;
     }
-
 }

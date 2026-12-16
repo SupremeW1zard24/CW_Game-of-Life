@@ -18,7 +18,9 @@ import game.life.controller.CameraController;
 import game.life.controller.GridController;
 import game.life.model.EvolutionConfig;
 import game.life.model.GridModel;
+import game.life.view.CataclysmWindow;
 import game.life.view.GridView;
+import game.life.view.SettingsWindow;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class Main extends ApplicationAdapter {
@@ -30,6 +32,8 @@ public class Main extends ApplicationAdapter {
     private GridView gridView;
     private CameraController cameraController;
     private GridController gridController;
+    private SettingsWindow settingsWindow;
+    private CataclysmWindow cataclysmWindow;
 
     private float timer = 0f;
     private float stepInterval = 0.2f;
@@ -75,6 +79,45 @@ public class Main extends ApplicationAdapter {
 
         final VisTextButton drawButton = createDrawButton(pauseButton);
         root.add(drawButton).padTop(10f).padLeft(10f);
+
+        settingsWindow = new SettingsWindow(evolutionConfig, gridModel, null);
+        settingsWindow.setVisible(false);
+        settingsWindow.setPosition(10f, Gdx.graphics.getHeight() - settingsWindow.getHeight() - 50f);
+        stage.addActor(settingsWindow);
+
+        final VisTextButton settingsButton = new VisTextButton("Settings");
+        settingsButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                boolean visible = !settingsWindow.isVisible();
+                settingsWindow.setVisible(visible);
+                if (visible) {
+                    settingsWindow.toFront();
+                }
+            }
+        });
+        root.add(settingsButton).padTop(10f).padLeft(10f);
+
+        cataclysmWindow = new CataclysmWindow(gridModel);
+        cataclysmWindow.setVisible(false);
+        cataclysmWindow.setPosition(
+            Math.max(10f, Gdx.graphics.getWidth() - cataclysmWindow.getWidth() - 20f),
+            Math.max(10f, Gdx.graphics.getHeight() - cataclysmWindow.getHeight() - 55f)
+        );
+        stage.addActor(cataclysmWindow);
+
+        final VisTextButton cataclysmButton = new VisTextButton("Cataclysms");
+        cataclysmButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                boolean visible = !cataclysmWindow.isVisible();
+                cataclysmWindow.setVisible(visible);
+                if (visible) {
+                    cataclysmWindow.toFront();
+                }
+            }
+        });
+        root.add(cataclysmButton).padTop(10f).padLeft(10f);
     }
 
     private VisTextButton createDrawButton(VisTextButton pauseButton) {
@@ -105,11 +148,12 @@ public class Main extends ApplicationAdapter {
     }
 
     @Override
-    public void render () {
-        ScreenUtils.clear(0.08f, 0.09f, 0.11f, 1f);
+    public void render() {
+        ScreenUtils.clear(0.07f, 0.10f, 0.09f, 1f);
         if (!isPaused) {
+            float currentStepInterval = 1.0f / evolutionConfig.getSimulationSpeed();
             timer += Gdx.graphics.getDeltaTime();
-            if (timer >= stepInterval) {
+            if (timer >= currentStepInterval) {
                 gridModel.update();
                 timer = 0f;
             }
