@@ -3,9 +3,7 @@ package game.life.controller;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.OrthographicCamera;
-import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
-import game.life.model.CellModel;
 import game.life.model.GridModel;
 
 public class GridController extends InputAdapter {
@@ -43,7 +41,7 @@ public class GridController extends InputAdapter {
             return  false;
         }
 
-        if (updateGridCoords(screenX, screenY)) {
+        if (updateGridCords(screenX, screenY)) {
             paintState = !gridModel.isAliveAt(gridX, gridY);
             gridModel.setAliveAt(gridX, gridY, paintState);
             isPainting = true;
@@ -56,7 +54,7 @@ public class GridController extends InputAdapter {
     public boolean touchDragged(int screenX, int screenY, int pointer) {
         if (!isEnabled || !isPainting) return false;
 
-        if (updateGridCoords(screenX, screenY)) {
+        if (updateGridCords(screenX, screenY)) {
             gridModel.setAliveAt(gridX, gridY, paintState);
             return true;
         }
@@ -65,14 +63,14 @@ public class GridController extends InputAdapter {
 
     @Override
     public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-        if (button == Input.Buttons.LEFT) {
+        if (button == Input.Buttons.LEFT && isPainting) {
             isPainting = false;
             return true;
         }
         return false;
     }
 
-    private boolean updateGridCoords(int screenX, int screenY) {
+    private boolean updateGridCords(int screenX, int screenY) {
         worldPos.set(screenX, screenY, 0);
         camera.unproject(worldPos);
 

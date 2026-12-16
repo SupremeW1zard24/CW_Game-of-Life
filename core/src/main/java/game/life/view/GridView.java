@@ -26,6 +26,11 @@ public class GridView {
         camera.update();
     }
 
+    public void centerCamera() {
+        camera.position.set((gridModel.getWidth() * cellSize) * 0.5f, (gridModel.getHeight() * cellSize) * 0.5f, 0f);
+        camera.update();
+    }
+
     public void render(){
 
         camera.update();
@@ -48,23 +53,26 @@ public class GridView {
         }
         shapeRenderer.end();
 
-        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
-        shapeRenderer.setColor(GRID_LINE_COLOR);
+        if (cellSize / camera.zoom >= 4f) {
+            shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+            shapeRenderer.setColor(GRID_LINE_COLOR);
 
-        float lineStartX = startX * cellSize;
-        float lineEndX = endX * cellSize;
-        float lineStartY = startY * cellSize;
-        float lineEndY = endY * cellSize;
+            float lineStartX = startX * cellSize;
+            float lineEndX = endX * cellSize;
+            float lineStartY = startY * cellSize;
+            float lineEndY = endY * cellSize;
 
-        for (int x = startX; x <= endX; x++) {
-            float posX = x * cellSize;
-            shapeRenderer.line(posX, lineStartY, posX, lineEndY);
+            for (int x = startX; x <= endX; x++) {
+                float posX = x * cellSize;
+                shapeRenderer.line(posX, lineStartY, posX, lineEndY);
+            }
+            for (int y = startY; y <= endY; y++) {
+                float posY = y * cellSize;
+                shapeRenderer.line(lineStartX, posY, lineEndX, posY);
+            }
+            shapeRenderer.end();
         }
-        for (int y = startY; y <= endY; y++) {
-            float posY = y * cellSize;
-            shapeRenderer.line(lineStartX, posY, lineEndX, posY);
-        }
-        shapeRenderer.end();
+
     }
 
     public void dispose() {

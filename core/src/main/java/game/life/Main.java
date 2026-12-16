@@ -16,39 +16,41 @@ import com.kotcrab.vis.ui.widget.VisTextButton;
 import com.kotcrab.vis.ui.widget.VisWindow;
 import game.life.controller.CameraController;
 import game.life.controller.GridController;
+import game.life.model.EvolutionConfig;
 import game.life.model.GridModel;
 import game.life.view.GridView;
 
 /** {@link com.badlogic.gdx.ApplicationListener} implementation shared by all platforms. */
 public class Main extends ApplicationAdapter {
+    private static final float CELL_SIZE = 6f;
+
     private Stage stage;
+    private EvolutionConfig evolutionConfig;
     private GridModel gridModel;
     private GridView gridView;
-    private float timer = 0f;
-    private float stepInterval = 0.2f;
-    private boolean isPaused = false;
     private CameraController cameraController;
     private GridController gridController;
 
-    @Override
-    public void create () {
-        int gridWidth = 350;
-        int gridHeight = 250;
-        float cellSize = 6f;
+    private float timer = 0f;
+    private float stepInterval = 0.2f;
+    private boolean isPaused = false;
 
-        gridModel = new GridModel(gridWidth, gridHeight);
-        gridView = new GridView(gridModel, cellSize);
+    @Override
+    public void create() {
+        evolutionConfig = new EvolutionConfig();
+        gridModel = new GridModel(evolutionConfig);
+        gridView = new GridView(gridModel, CELL_SIZE);
+
         VisUI.setSkipGdxVersionCheck(true);
         VisUI.load(SkinScale.X1);
 
         stage = new Stage(new ScreenViewport());
         cameraController = new CameraController(
             gridView.getCamera(),
-            gridWidth * cellSize,
-            gridHeight * cellSize
+            gridModel.getWidth() * CELL_SIZE,
+            gridModel.getHeight() * CELL_SIZE
         );
-
-        gridController = new GridController(gridModel, gridView.getCamera(), cellSize);
+        gridController = new GridController(gridModel, gridView.getCamera(), CELL_SIZE);
 
         InputMultiplexer multiplexer = new InputMultiplexer();
         multiplexer.addProcessor(stage);
@@ -60,6 +62,7 @@ public class Main extends ApplicationAdapter {
         root.setFillParent(true);
         stage.addActor(root);
         root.top().left();
+
         final VisTextButton pauseButton = new VisTextButton("Pause");
         pauseButton.addListener(new ChangeListener() {
             @Override

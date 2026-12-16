@@ -3,35 +3,75 @@ package game.life.model;
 import com.badlogic.gdx.math.MathUtils;
 
 public final class GridModel {
-    private final int width;
-    private final int height;
+    private int width;
+    private int height;
     private int[] currentGrid;
     private int[] nextGrid;
 
+    private final EvolutionConfig config;
     private final int[] aliveNeighboursBuffer = new int[8];
 
+    public GridModel(EvolutionConfig config) {
+        this(
+            (config != null ? config : new EvolutionConfig()).getGridWidth(),
+            (config != null ? config : new EvolutionConfig()).getGridHeight(),
+            config
+        );
+    }
+
     public GridModel(int width, int height) {
+        this(width, height, new EvolutionConfig());
+    }
+
+    public GridModel(int width, int height, EvolutionConfig config) {
+        if (width <= 0 || height <= 0) {
+            throw new IllegalArgumentException("Grid dimensions must be positive: " + width + "x" + height);
+        }
         this.width = width;
         this.height = height;
-        currentGrid = new int[width * height];
-        nextGrid = new int[width * height];
+        this.config = (config != null) ? config : new EvolutionConfig();
+        this.currentGrid = new int[width * height];
+        this.nextGrid = new int[width * height];
+        randomize();
+    }
 
-        for (int i = 0; i < width * height; i++) {
-            currentGrid[i] = CellModel.createDefault(MathUtils.randomBoolean(0.23f));
+    public void randomize() {
+        float density = config.getInitialDensity();
+        float mutantRatio = config.getInitialMutantRatio();
+
+        for (int i = 0; i < currentGrid.length; i++) {
+            boolean alive = MathUtils.randomBoolean(density);
+            if (alive && MathUtils.randomBoolean(mutantRatio)) {
+                currentGrid[i] = CellModel.createMutatedDefault(true, MathUtils.random(1, 2));
+            } else {
+                currentGrid[i] = CellModel.createDefault(alive);
+            }
             nextGrid[i] = CellModel.createDefault(false);
         }
     }
 
-    private int collectAliveNeighboursAt(int x, int y) {
+    public void clear() {
+        for (int i = 0; i < currentGrid.length; i++) {
+            currentGrid[i] = CellModel.createDefault(false);
+            nextGrid[i] = CellModel.createDefault(false);
+        }
+    }
+
+    private int collectAliveNeighbours(int x, int y) {
         int count = 0;
-        for (int dx = -1; dx <= 1; dx++) {
-            for (int dy = -1; dy <= 1; dy++) {
-                if (dx == 0 && dy == 0) {
+
+        int minY = Math.max(0, y - 1);
+        int maxY = Math.min(height - 1, y + 1);
+        int minX = Math.max(0, x - 1);
+        int maxX = Math.min(width - 1, x + 1);
+
+        for (int ny = minY; ny <= maxY; ny++) {
+            int rowOffset = ny * width;
+            for (int nx = minX; nx <= maxX; nx++) {
+                if (nx == x && ny == y) {
                     continue;
                 }
-                int nx = (x + dx + width) % width;
-                int ny = (y + dy + height) % height;
-                int neighbour = currentGrid[ny * width + nx];
+                int neighbour = currentGrid[rowOffset + nx];
                 if (CellModel.isAlive(neighbour)) {
                     aliveNeighboursBuffer[count++] = neighbour;
                 }
@@ -40,56 +80,117 @@ public final class GridModel {
         return count;
     }
 
-    public int getCurrentAt(int x, int y){
-        return currentGrid[y * width + x];
+    private boolean canBeBornFromNeighbours(int aliveCount) {
+        if (aliveCount < 2) {
+            return false;
+        }
+        int votes = 0;
+        for (int i = 0; i < aliveCount; i++) {
+            if (CellModel.canBeBirth(aliveNeighboursBuffer[i], aliveCount)) {
+                votes++;
+            }
+        }
+        return votes * 2 >= aliveCount;
     }
 
-    public int getNextAt(int x, int y){
-        return nextGrid[y * width + x];
+    private int indexOf(int x, int y) {
+        if (x < 0 || x >= width || y < 0 || y >= height) {
+            throw new IndexOutOfBoundsException("Cell coordinates out of bounds: (" + x + ", " + y + ") for grid "
+                + width + "x" + height);
+        }
+        return y * width + x;
     }
 
-    public boolean isAliveAt(int x, int y) {
-        return CellModel.isAlive(currentGrid[y * width + x]);
+    public void resize(int newWidth, int newHeight) {
+        if (newWidth <= 0 || newHeight <= 0 || (newWidth == width && newHeight == height)) {
+            return;
+        }
+
+        int[] newCurrent = new int[newWidth * newHeight];
+        int[] newNext = new int[newWidth * newHeight];
+
+        for (int i = 0; i < newCurrent.length; i++) {
+            newCurrent[i] = CellModel.createDefault(false);
+            newNext[i] = CellModel.createDefault(false);
+        }
+
+        int offsetX = (newWidth - width) / 2;
+        int offsetY = (newHeight - height) / 2;
+
+        for (int y = 0; y < height; y++) {
+            int ny = y + offsetY;
+            if (ny < 0 || ny >= newHeight) {
+                continue;
+            }
+
+            for (int x = 0; x < width; x++) {
+                int nx = x + offsetX;
+                if (nx < 0 || nx >= newWidth) {
+                    continue;
+                }
+
+                newCurrent[ny * newWidth + nx] = currentGrid[y * width + x];
+            }
+        }
+
+        this.width = newWidth;
+        this.height = newHeight;
+        this.currentGrid = newCurrent;
+        this.nextGrid = newNext;
     }
 
-    public void setAliveAt(int x, int y, boolean alive) {
-        int idx = y * width + x;
-        currentGrid[idx] = CellModel.setAlive(currentGrid[idx], alive);
-    }
+    public void update() {
+        for (int y = 0; y < height; y++) {
+            int rowOffset = y * width;
 
-    public int getWidth(){
-        return this.width;
-    }
-
-    public int getHeight() {
-        return  this.height;
-    }
-
-    public void update(){
-        for (int y = 0; y < height; y++){
-            int row = y * width;
-            for (int x = 0; x < width; x++){
-                int idx = row + x;
-                int currentCell = currentGrid[idx];
-                int aliveNeighboursCount = collectAliveNeighboursAt(x, y);
+            for (int x = 0; x < width; x++) {
+                int index = rowOffset + x;
+                int currentCell = currentGrid[index];
+                int aliveCount = collectAliveNeighbours(x, y);
 
                 if (CellModel.isAlive(currentCell)) {
-                    nextGrid[idx] = CellModel.canSurvive(currentCell, aliveNeighboursCount)
-                        ? currentCell : CellModel.setAlive(currentCell, false);
+                    boolean survives = !CellModel.isTooOld(currentCell, config.getMaxLifespan())
+                        && CellModel.canSurvive(currentCell, aliveCount);
+                    nextGrid[index] = survives ? CellModel.incrementAge(currentCell)
+                        : CellModel.setAlive(currentCell, false);
                 } else {
-                    if (CellModel.canBeBirth(currentCell, aliveNeighboursCount) && aliveNeighboursCount > 0) {
-                        int parentA = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
-                        int parentB = aliveNeighboursBuffer[MathUtils.random(aliveNeighboursCount - 1)];
-                        nextGrid[idx] = CellModel.inheritFrom(parentA, parentB);
+                    if (aliveCount > 0 && canBeBornFromNeighbours(aliveCount)) {
+                        nextGrid[index] = CellModel.evolveFromNeighbours(aliveNeighboursBuffer, aliveCount, config);
                     } else {
-                        nextGrid[idx] = CellModel.setAlive(currentCell, false);
+                        nextGrid[index] = CellModel.setAlive(currentCell, false);
                     }
                 }
             }
         }
+
         int[] temp = currentGrid;
         currentGrid = nextGrid;
         nextGrid = temp;
+    }
+
+    public int getCurrentAt(int x, int y) {
+        return currentGrid[indexOf(x, y)];
+    }
+
+    public boolean isAliveAt(int x, int y) {
+        return CellModel.isAlive(currentGrid[indexOf(x, y)]);
+    }
+
+    public void setAliveAt(int x, int y, boolean alive) {
+        int idx = indexOf(x, y);
+        currentGrid[idx] = CellModel.setAlive(currentGrid[idx], alive);
+    }
+
+    public int getWidth() {
+        return this.width;
+    }
+
+    public int getHeight() {
+        return this.height;
+    }
+
+    public EvolutionConfig getConfig() {
+        return config;
     }
 
 }
