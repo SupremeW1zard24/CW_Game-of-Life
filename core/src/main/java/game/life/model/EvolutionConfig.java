@@ -29,6 +29,7 @@ public class EvolutionConfig {
     public static final int MAX_CLUSTER_RADIUS = 30;
     public static final int DEFAULT_SIMULATION_SPEED = 5;
     public static final float DEFAULT_AGE_DARKENING = 0.45f;
+    public static final boolean DEFAULT_AUTO_SPORES = true;
 
     private int gridWidth;
     private int gridHeight;
@@ -36,6 +37,7 @@ public class EvolutionConfig {
     private float baseMutationChance;
     private float stressMutationChance;
     private boolean strictBarrier;
+    private boolean autoSporesEnabled;
     private float initialDensity;
     private float initialMutantRatio;
     private int maxLifespan;
@@ -51,7 +53,6 @@ public class EvolutionConfig {
     private float virusSpreadChance;
     private int simulationSpeed;
 
-    // Цвета фенотипов и вируса
     private final Color fertilityColor = new Color();
     private final Color immunityColor = new Color();
     private final Color resilienceColor = new Color();
@@ -86,6 +87,7 @@ public class EvolutionConfig {
         this.baseMutationChance = DEFAULT_BASE_MUTATION_CHANCE;
         this.stressMutationChance = DEFAULT_STRESS_MUTATION_CHANCE;
         this.strictBarrier = DEFAULT_STRICT_BARRIER;
+        this.autoSporesEnabled = DEFAULT_AUTO_SPORES;
         this.initialDensity = DEFAULT_INITIAL_DENSITY;
         this.initialMutantRatio = DEFAULT_INITIAL_MUTANT_RATIO;
         this.maxLifespan = DEFAULT_MAX_LIFESPAN;
@@ -104,31 +106,31 @@ public class EvolutionConfig {
     }
 
     public void applyBioLabPalette() {
-        fertilityColor.set(0.24f, 0.90f, 0.28f, 1f);   // Изумрудно-лаймовый (экспансия)
-        immunityColor.set(0.08f, 0.65f, 0.95f, 1f);    // Бирюзово-голубой (иммунитет)
-        resilienceColor.set(0.95f, 0.78f, 0.18f, 1f);  // Янтарно-золотой (выносливость)
-        infectedColor.set(0.96f, 0.20f, 0.28f, 1f);    // Алый (вирус)
+        fertilityColor.set(0.24f, 0.90f, 0.28f, 1f);
+        immunityColor.set(0.08f, 0.65f, 0.95f, 1f);
+        resilienceColor.set(0.95f, 0.78f, 0.18f, 1f);
+        infectedColor.set(0.96f, 0.20f, 0.28f, 1f);
     }
 
     public void applyCyberNeonPalette() {
-        fertilityColor.set(0.10f, 0.95f, 0.75f, 1f);   // Неоновый мятный
-        immunityColor.set(0.55f, 0.25f, 0.98f, 1f);    // Ультрафиолет
-        resilienceColor.set(0.98f, 0.45f, 0.85f, 1f);  // Неоново-розовый
-        infectedColor.set(1.00f, 0.18f, 0.10f, 1f);    // Лазерный красный
+        fertilityColor.set(0.10f, 0.95f, 0.75f, 1f);
+        immunityColor.set(0.55f, 0.25f, 0.98f, 1f);
+        resilienceColor.set(0.98f, 0.45f, 0.85f, 1f);
+        infectedColor.set(1.00f, 0.18f, 0.10f, 1f);
     }
 
     public void applyThermalPalette() {
-        fertilityColor.set(0.98f, 0.88f, 0.20f, 1f);   // Ярко-жёлтый
-        immunityColor.set(0.20f, 0.45f, 0.95f, 1f);    // Холодный синий
-        resilienceColor.set(0.95f, 0.48f, 0.10f, 1f);  // Оранжевый
-        infectedColor.set(0.95f, 0.10f, 0.35f, 1f);    // Малиновый
+        fertilityColor.set(0.98f, 0.88f, 0.20f, 1f);
+        immunityColor.set(0.20f, 0.45f, 0.95f, 1f);
+        resilienceColor.set(0.95f, 0.48f, 0.10f, 1f);
+        infectedColor.set(0.95f, 0.10f, 0.35f, 1f);
     }
 
     public void applyMonochromePalette() {
-        fertilityColor.set(0.75f, 0.95f, 0.80f, 1f);   // Светло-зелёный
-        immunityColor.set(0.20f, 0.55f, 0.35f, 1f);    // Глубокий хвойный
-        resilienceColor.set(0.45f, 0.80f, 0.55f, 1f);  // Классический изумрудный
-        infectedColor.set(0.95f, 0.22f, 0.22f, 1f);    // Красный индикатор
+        fertilityColor.set(0.75f, 0.95f, 0.80f, 1f);
+        immunityColor.set(0.20f, 0.55f, 0.35f, 1f);
+        resilienceColor.set(0.45f, 0.80f, 0.55f, 1f);
+        infectedColor.set(0.95f, 0.22f, 0.22f, 1f);
     }
 
     public Color getFertilityColor() {
@@ -153,6 +155,14 @@ public class EvolutionConfig {
 
     public void setAgeDarkening(float ageDarkening) {
         this.ageDarkening = MathUtils.clamp(ageDarkening, 0f, 0.85f);
+    }
+
+    public boolean isAutoSporesEnabled() {
+        return autoSporesEnabled;
+    }
+
+    public void setAutoSporesEnabled(boolean autoSporesEnabled) {
+        this.autoSporesEnabled = autoSporesEnabled;
     }
 
     public int getMaxGeneticDistance() {

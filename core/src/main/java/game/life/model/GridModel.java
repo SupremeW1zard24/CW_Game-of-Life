@@ -9,6 +9,7 @@ public final class GridModel {
     private int[] nextGrid;
     private boolean hasInfectedNeighbour;
     private int healthyNeighboursCount;
+    private boolean suppressSporesAfterClear = false;
 
     private final EvolutionConfig config;
     private final int[] aliveNeighboursBuffer = new int[8];
@@ -39,6 +40,7 @@ public final class GridModel {
 
     public void randomize() {
         clear();
+        suppressSporesAfterClear = false;
 
         float density = config.getInitialDensity();
         if (density <= 0f) {
@@ -118,6 +120,7 @@ public final class GridModel {
             currentGrid[i] = CellModel.createDefault(false);
             nextGrid[i] = CellModel.createDefault(false);
         }
+        suppressSporesAfterClear = true;
     }
 
     private int collectAliveNeighbours(int x, int y) {
@@ -210,8 +213,25 @@ public final class GridModel {
 
     public void triggerViralOutbreak(int radius) {
         int[] center = findRandomLiveArea();
-        int cx = center[0];
-        int cy = center[1];
+        triggerViralOutbreak(center[0], center[1], radius);
+    }
+
+    public void triggerMeteorStrike(int radius) {
+        int[] center = findRandomLiveArea();
+        triggerMeteorStrike(center[0], center[1], radius);
+    }
+
+    public void triggerRadiationSurge(int radius) {
+        int[] center = findRandomLiveArea();
+        triggerRadiationSurge(center[0], center[1], radius);
+    }
+
+    public void triggerAgingWave(int radius, int agePenalty) {
+        int[] center = findRandomLiveArea();
+        triggerAgingWave(center[0], center[1], radius, agePenalty);
+    }
+
+    public void triggerViralOutbreak(int cx, int cy, int radius) {
         int rSq = radius * radius;
         int duration = Math.max(3, config.getVirusDuration() + 1);
 
@@ -231,10 +251,7 @@ public final class GridModel {
         }
     }
 
-    public void triggerMeteorStrike(int radius) {
-        int[] center = findRandomLiveArea();
-        int cx = center[0];
-        int cy = center[1];
+    public void triggerMeteorStrike(int cx, int cy, int radius) {
         int rSq = radius * radius;
 
         for (int dy = -radius; dy <= radius; dy++) {
@@ -251,10 +268,7 @@ public final class GridModel {
         }
     }
 
-    public void triggerRadiationSurge(int radius) {
-        int[] center = findRandomLiveArea();
-        int cx = center[0];
-        int cy = center[1];
+    public void triggerRadiationSurge(int cx, int cy, int radius) {
         int rSq = radius * radius;
 
         for (int dy = -radius; dy <= radius; dy++) {
@@ -279,10 +293,7 @@ public final class GridModel {
         }
     }
 
-    public void triggerAgingWave(int radius, int agePenalty) {
-        int[] center = findRandomLiveArea();
-        int cx = center[0];
-        int cy = center[1];
+    public void triggerAgingWave(int cx, int cy, int radius, int agePenalty) {
         int rSq = radius * radius;
 
         for (int dy = -radius; dy <= radius; dy++) {
@@ -386,7 +397,7 @@ public final class GridModel {
         nextGrid = temp;
 
         int minPopulation = Math.max(20, (int) (width * height * 0.003f));
-        if (aliveTotal < minPopulation) {
+        if (config.isAutoSporesEnabled() && !suppressSporesAfterClear && aliveTotal < minPopulation) {
             seedSpores(4);
         }
     }
@@ -418,6 +429,9 @@ public final class GridModel {
     public void setAliveAt(int x, int y, boolean alive) {
         int idx = indexOf(x, y);
         currentGrid[idx] = CellModel.setAlive(currentGrid[idx], alive);
+        if (alive) {
+            suppressSporesAfterClear = false;
+        }
     }
 
     public int getWidth() {

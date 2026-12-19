@@ -1,6 +1,5 @@
 package game.life.controller;
 
-
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
@@ -17,8 +16,8 @@ public class CameraController extends InputAdapter {
     private final Vector3 mouseWorldBefore = new Vector3();
     private final Vector3 mouseWorldAfter = new Vector3();
 
-    private final float worldWidth;
-    private final float worldHeight;
+    private float worldWidth;
+    private float worldHeight;
     private int lastX, lastY;
     private boolean isDragging = false;
 
@@ -26,6 +25,13 @@ public class CameraController extends InputAdapter {
         this.camera = camera;
         this.worldWidth = worldWidth;
         this.worldHeight = worldHeight;
+    }
+
+    public void setWorldSize(float worldWidth, float worldHeight) {
+        this.worldWidth = worldWidth;
+        this.worldHeight = worldHeight;
+        clampCamera();
+        camera.update();
     }
 
     @Override

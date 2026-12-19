@@ -10,10 +10,8 @@ import com.badlogic.gdx.utils.ScreenUtils;
 import com.badlogic.gdx.utils.viewport.ScreenViewport;
 import com.kotcrab.vis.ui.VisUI;
 import com.kotcrab.vis.ui.VisUI.SkinScale;
-import com.kotcrab.vis.ui.util.dialog.Dialogs;
 import com.kotcrab.vis.ui.widget.VisTable;
 import com.kotcrab.vis.ui.widget.VisTextButton;
-import com.kotcrab.vis.ui.widget.VisWindow;
 import game.life.controller.CameraController;
 import game.life.controller.GridController;
 import game.life.model.EvolutionConfig;
@@ -36,7 +34,6 @@ public class Main extends ApplicationAdapter {
     private CataclysmWindow cataclysmWindow;
 
     private float timer = 0f;
-    private float stepInterval = 0.2f;
     private boolean isPaused = false;
 
     @Override
@@ -67,12 +64,12 @@ public class Main extends ApplicationAdapter {
         stage.addActor(root);
         root.top().left();
 
-        final VisTextButton pauseButton = new VisTextButton("Pause");
+        final VisTextButton pauseButton = new VisTextButton("Пауза");
         pauseButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
                 isPaused = !isPaused;
-                pauseButton.setText(isPaused ? "Resume" : "Pause");
+                pauseButton.setText(isPaused ? "Пуск" : "Пауза");
             }
         });
         root.add(pauseButton).padTop(10f).padLeft(10f);
@@ -80,12 +77,29 @@ public class Main extends ApplicationAdapter {
         final VisTextButton drawButton = createDrawButton(pauseButton);
         root.add(drawButton).padTop(10f).padLeft(10f);
 
-        settingsWindow = new SettingsWindow(evolutionConfig, gridModel, null);
+        final VisTextButton clearButton = new VisTextButton("Очистить");
+        clearButton.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                gridModel.clear();
+            }
+        });
+        root.add(clearButton).padTop(10f).padLeft(10f);
+
+        Runnable onGridResize = () -> {
+            gridModel.resize(evolutionConfig.getGridWidth(), evolutionConfig.getGridHeight());
+            cameraController.setWorldSize(
+                gridModel.getWidth() * CELL_SIZE,
+                gridModel.getHeight() * CELL_SIZE
+            );
+        };
+
+        settingsWindow = new SettingsWindow(evolutionConfig, gridModel, onGridResize, null);
         settingsWindow.setVisible(false);
-        settingsWindow.setPosition(10f, Gdx.graphics.getHeight() - settingsWindow.getHeight() - 50f);
+        settingsWindow.setPosition(10f, Math.max(10f, Gdx.graphics.getHeight() - settingsWindow.getHeight() - 50f));
         stage.addActor(settingsWindow);
 
-        final VisTextButton settingsButton = new VisTextButton("Settings");
+        final VisTextButton settingsButton = new VisTextButton("Настройки");
         settingsButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
@@ -98,7 +112,7 @@ public class Main extends ApplicationAdapter {
         });
         root.add(settingsButton).padTop(10f).padLeft(10f);
 
-        cataclysmWindow = new CataclysmWindow(gridModel);
+        cataclysmWindow = new CataclysmWindow(gridModel, gridController);
         cataclysmWindow.setVisible(false);
         cataclysmWindow.setPosition(
             Math.max(10f, Gdx.graphics.getWidth() - cataclysmWindow.getWidth() - 20f),
@@ -106,7 +120,7 @@ public class Main extends ApplicationAdapter {
         );
         stage.addActor(cataclysmWindow);
 
-        final VisTextButton cataclysmButton = new VisTextButton("Cataclysms");
+        final VisTextButton cataclysmButton = new VisTextButton("Катаклизмы");
         cataclysmButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
@@ -121,17 +135,17 @@ public class Main extends ApplicationAdapter {
     }
 
     private VisTextButton createDrawButton(VisTextButton pauseButton) {
-        final VisTextButton drawButton = new VisTextButton("Draw: OFF");
+        final VisTextButton drawButton = new VisTextButton("Кисть: ВЫКЛ");
         drawButton.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
                 boolean newState = !gridController.isEnabled();
                 gridController.setEnabled(newState);
-                drawButton.setText(newState ? "Draw: ON" : "Draw: OFF");
+                drawButton.setText(newState ? "Кисть: ВКЛ" : "Кисть: ВЫКЛ");
 
                 if (newState && !isPaused) {
                     isPaused = true;
-                    pauseButton.setText("Resume");
+                    pauseButton.setText("Пуск");
                 }
             }
         });
@@ -149,7 +163,7 @@ public class Main extends ApplicationAdapter {
 
     @Override
     public void render() {
-        ScreenUtils.clear(0.07f, 0.10f, 0.09f, 1f);
+        ScreenUtils.clear(0.11f, 0.14f, 0.13f, 1f);
         if (!isPaused) {
             float currentStepInterval = 1.0f / evolutionConfig.getSimulationSpeed();
             timer += Gdx.graphics.getDeltaTime();
@@ -164,7 +178,7 @@ public class Main extends ApplicationAdapter {
     }
 
     @Override
-    public void dispose () {
+    public void dispose() {
         VisUI.dispose();
         stage.dispose();
         gridView.dispose();

@@ -5,6 +5,7 @@ import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.OrthographicCamera;
 import com.badlogic.gdx.math.Vector3;
 import game.life.model.GridModel;
+import java.util.function.BiConsumer;
 
 public class GridController extends InputAdapter {
     private final GridModel gridModel;
@@ -17,6 +18,8 @@ public class GridController extends InputAdapter {
     private boolean isEnabled = false;
     private boolean paintState = true;
     private boolean isPainting = false;
+
+    private BiConsumer<Integer, Integer> cataclysmClickHandler;
 
     public GridController(GridModel gridModel, OrthographicCamera camera, float cellSize) {
         this.gridModel = gridModel;
@@ -35,10 +38,29 @@ public class GridController extends InputAdapter {
         return isEnabled;
     }
 
+    public void setCataclysmClickHandler(BiConsumer<Integer, Integer> handler) {
+        this.cataclysmClickHandler = handler;
+        if (handler != null) {
+            isPainting = false;
+        }
+    }
+
     @Override
     public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-        if (!isEnabled || button != Input.Buttons.LEFT) {
-            return  false;
+        if (button != Input.Buttons.LEFT) {
+            return false;
+        }
+
+        if (cataclysmClickHandler != null) {
+            if (updateGridCords(screenX, screenY)) {
+                cataclysmClickHandler.accept(gridX, gridY);
+                return true;
+            }
+            return false;
+        }
+
+        if (!isEnabled) {
+            return false;
         }
 
         if (updateGridCords(screenX, screenY)) {
@@ -52,7 +74,7 @@ public class GridController extends InputAdapter {
 
     @Override
     public boolean touchDragged(int screenX, int screenY, int pointer) {
-        if (!isEnabled || !isPainting) return false;
+        if (cataclysmClickHandler != null || !isEnabled || !isPainting) return false;
 
         if (updateGridCords(screenX, screenY)) {
             gridModel.setAliveAt(gridX, gridY, paintState);
@@ -77,12 +99,11 @@ public class GridController extends InputAdapter {
         int x = (int) Math.floor(worldPos.x / cellSize);
         int y = (int) Math.floor(worldPos.y / cellSize);
 
-        if (x >= 0 && x < gridModel.getWidth() && y >= 0 && y < gridModel.getHeight()){
+        if (x >= 0 && x < gridModel.getWidth() && y >= 0 && y < gridModel.getHeight()) {
             gridX = x;
             gridY = y;
             return true;
         }
         return false;
     }
-
 }

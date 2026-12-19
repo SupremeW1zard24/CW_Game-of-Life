@@ -7,6 +7,7 @@ import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
 import com.kotcrab.vis.ui.widget.VisCheckBox;
 import com.kotcrab.vis.ui.widget.VisLabel;
+import com.kotcrab.vis.ui.widget.VisScrollPane;
 import com.kotcrab.vis.ui.widget.VisSlider;
 import com.kotcrab.vis.ui.widget.VisTable;
 import com.kotcrab.vis.ui.widget.VisTextButton;
@@ -19,11 +20,22 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 public class SettingsWindow extends VisWindow {
+    private enum SettingsTab {
+        SIMULATION("Поле"),
+        BIOLOGY("Вирус и гены"),
+        COLORS("Цвета");
+
+        final String label;
+        SettingsTab(String label) {
+            this.label = label;
+        }
+    }
+
     private enum ColorTarget {
-        FERTILITY("Fertility"),
-        IMMUNITY("Immunity"),
-        RESILIENCE("Resilience"),
-        VIRUS("Virus");
+        FERTILITY("Плодовитость"),
+        IMMUNITY("Иммунитет"),
+        RESILIENCE("Выносливость"),
+        VIRUS("Вирус");
 
         final String label;
         ColorTarget(String label) {
@@ -33,14 +45,21 @@ public class SettingsWindow extends VisWindow {
 
     private final EvolutionConfig config;
     private final GridModel gridModel;
+    private final Runnable onGridResizeCallback;
     private final Runnable onResetCallback;
+    private final VisTable tabsTable;
     private final VisTable contentTable;
+    private final VisTable footerTable;
+
+    private SettingsTab activeTab = SettingsTab.SIMULATION;
     private ColorTarget selectedColorTarget = ColorTarget.FERTILITY;
 
-    public SettingsWindow(EvolutionConfig config, GridModel gridModel, Runnable onResetCallback) {
-        super("Evolution Settings");
+    public SettingsWindow(EvolutionConfig config, GridModel gridModel,
+                          Runnable onGridResizeCallback, Runnable onResetCallback) {
+        super("Настройки эволюции");
         this.config = config;
         this.gridModel = gridModel;
+        this.onGridResizeCallback = onGridResizeCallback;
         this.onResetCallback = onResetCallback;
 
         setMovable(true);
@@ -61,11 +80,33 @@ public class SettingsWindow extends VisWindow {
             }
         });
 
+        tabsTable = new VisTable();
+        tabsTable.defaults().pad(2f, 4f, 4f, 4f);
+        add(tabsTable).fillX().row();
+
         contentTable = new VisTable();
         contentTable.defaults().pad(3f, 8f, 3f, 8f).left();
-        add(contentTable).row();
 
+        VisScrollPane scrollPane = new VisScrollPane(contentTable);
+        scrollPane.setFadeScrollBars(false);
+        scrollPane.setScrollingDisabled(true, false);
+        scrollPane.addListener(new InputListener() {
+            @Override
+            public void exit(InputEvent event, float x, float y, int pointer, Actor toActor) {
+                if (getStage() != null && pointer == -1) {
+                    getStage().setScrollFocus(null);
+                }
+            }
+        });
+        add(scrollPane).maxHeight(360f).fillX().row();
+
+        footerTable = new VisTable();
+        footerTable.defaults().pad(6f, 6f, 4f, 6f);
+        add(footerTable).center().row();
+
+        rebuildTabs();
         rebuildControls();
+        rebuildFooter();
         pack();
     }
 
@@ -83,43 +124,132 @@ public class SettingsWindow extends VisWindow {
         }
     }
 
+    private void rebuildTabs() {
+        tabsTable.clearChildren();
+        for (final SettingsTab tab : SettingsTab.values()) {
+            VisTextButton btn = new VisTextButton(tab.label);
+            if (tab == activeTab) {
+                btn.setColor(0.50f, 0.92f, 0.72f, 1f);
+            }
+            btn.addListener(new ChangeListener() {
+                @Override
+                public void changed(ChangeEvent event, Actor actor) {
+                    activeTab = tab;
+                    rebuildTabs();
+                    rebuildControls();
+                    pack();
+                }
+            });
+            tabsTable.add(btn).expandX().fillX();
+        }
+    }
+
+    private void rebuildFooter() {
+        footerTable.clearChildren();
+
+        VisTextButton resetDefaultsBtn = new VisTextButton("Сбросить настройки");
+        resetDefaultsBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                config.resetToDefaults();
+                rebuildControls();
+                pack();
+                if (onGridResizeCallback != null) onGridResizeCallback.run();
+                if (onResetCallback != null) onResetCallback.run();
+            }
+        });
+
+        VisTextButton restartFieldBtn = new VisTextButton("Перезапустить поле");
+        restartFieldBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                gridModel.randomize();
+            }
+        });
+
+        footerTable.add(resetDefaultsBtn);
+        footerTable.add(restartFieldBtn);
+    }
+
     private void rebuildControls() {
         contentTable.clearChildren();
 
-        addSectionHeader("Simulation & Aging");
-        addIntSlider("Speed (ticks/sec)", 1, 60, 1,
+        switch (activeTab) {
+            case SIMULATION:
+                buildSimulationTab();
+                break;
+            case BIOLOGY:
+                buildBiologyTab();
+                break;
+            case COLORS:
+                buildColorsTab();
+                break;
+        }
+    }
+
+    private void buildSimulationTab() {
+        addSectionHeader("Размер поля (без перезапуска)");
+        addIntSlider("Ширина поля", EvolutionConfig.MIN_GRID_SIZE, EvolutionConfig.MAX_GRID_SIZE, 10,
+            config::getGridWidth, val -> {
+                config.setGridWidth(val);
+                if (onGridResizeCallback != null) onGridResizeCallback.run();
+            });
+        addIntSlider("Высота поля", EvolutionConfig.MIN_GRID_SIZE, EvolutionConfig.MAX_GRID_SIZE, 10,
+            config::getGridHeight, val -> {
+                config.setGridHeight(val);
+                if (onGridResizeCallback != null) onGridResizeCallback.run();
+            });
+
+        addSectionHeader("Симуляция и старение");
+        addIntSlider("Скорость (тиков/с)", 1, 60, 1,
             config::getSimulationSpeed, config::setSimulationSpeed);
-        addIntSlider("Max Lifespan", 5, CellModel.MAX_AGE, 1,
+        addIntSlider("Макс. срок жизни", 5, CellModel.MAX_AGE, 1,
             config::getMaxLifespan, config::setMaxLifespan);
-        addIntSlider("Max Local Pop (5x5)", 4, 24, 1,
+        addIntSlider("Макс. плотность (5x5)", 4, 24, 1,
             config::getMaxLocalPopulation, config::setMaxLocalPopulation);
-        addFloatSlider("2-Neighbor Birth", 0f, 0.50f, 0.01f, "%.2f",
+        addFloatSlider("Рождение от 2 соседей", 0f, 0.50f, 0.01f, "%.2f",
             config::getTwoNeighbourBirthChance, config::setTwoNeighbourBirthChance);
-        addFloatSlider("Crowd Survival (4)", 0f, 1.00f, 0.05f, "%.2f",
+        addFloatSlider("Выживание (4 соседа)", 0f, 1.00f, 0.05f, "%.2f",
             config::getCrowdSurvivalFactor, config::setCrowdSurvivalFactor);
-        addIntSlider("Metabolic Cost", 1, 12, 1,
+        addIntSlider("Цена метаболизма", 1, 12, 1,
             config::getMetabolicCost, config::setMetabolicCost);
 
-        addSectionHeader("Virus Regulation");
-        addFloatSlider("Outbreak Chance", 0f, 0.0005f, 0.00001f, "%.5f",
+        final VisCheckBox sporesCheck = new VisCheckBox("Авто-появление спор при вымирании",
+            config.isAutoSporesEnabled());
+        contentTable.add(sporesCheck).colspan(3).padTop(4f).row();
+
+        addSectionHeader("Начальный посев (при перезапуске)");
+        addFloatSlider("Начальная плотность", 0.01f, 0.30f, 0.01f, "%.2f",
+            config::getInitialDensity, config::setInitialDensity);
+        addIntSlider("Радиус кластера", EvolutionConfig.MIN_CLUSTER_RADIUS, EvolutionConfig.MAX_CLUSTER_RADIUS, 1,
+            config::getClusterRadius, config::setClusterRadius);
+        addFloatSlider("Плотность кластера", 0.05f, 1f, 0.02f, "%.2f",
+            config::getClusterLocalDensity, config::setClusterLocalDensity);
+        addFloatSlider("Доля мутантов", 0f, 0.5f, 0.01f, "%.2f",
+            config::getInitialMutantRatio, config::setInitialMutantRatio);
+    }
+
+    private void buildBiologyTab() {
+        addSectionHeader("Регуляция вируса");
+        addFloatSlider("Шанс вспышки", 0f, 0.0005f, 0.00001f, "%.5f",
             config::getVirusOutbreakChance, config::setVirusOutbreakChance);
-        addFloatSlider("Spread Chance", 0f, 1f, 0.01f, "%.2f",
+        addFloatSlider("Шанс заражения", 0f, 1f, 0.01f, "%.2f",
             config::getVirusSpreadChance, config::setVirusSpreadChance);
-        addIntSlider("Virus Duration", 1, CellModel.MAX_VIRUS_TIMER, 1,
+        addIntSlider("Длительность вируса", 1, CellModel.MAX_VIRUS_TIMER, 1,
             config::getVirusDuration, config::setVirusDuration);
 
-        addSectionHeader("Genetics & Mutations");
-        addFloatSlider("Base Mutation", 0f, 0.5f, 0.005f, "%.3f",
+        addSectionHeader("Генетика и мутации");
+        addFloatSlider("Базовая мутация", 0f, 0.5f, 0.005f, "%.3f",
             config::getBaseMutationChance, config::setBaseMutationChance);
-        addFloatSlider("Stress Mutation", 0f, 0.5f, 0.01f, "%.2f",
+        addFloatSlider("Стресс-мутация", 0f, 0.5f, 0.01f, "%.2f",
             config::getStressMutationChance, config::setStressMutationChance);
 
-        final VisLabel minDistName = new VisLabel("Min Genetic Dist");
+        final VisLabel minDistName = new VisLabel("Мин. ген. дистанция");
         final VisSlider minDistSlider = new VisSlider(0, 18, 1, false);
         minDistSlider.setValue(config.getMinGeneticDistance());
         final VisLabel minDistVal = new VisLabel(String.valueOf(config.getMinGeneticDistance()));
 
-        final VisLabel maxDistName = new VisLabel("Max Genetic Dist");
+        final VisLabel maxDistName = new VisLabel("Макс. ген. дистанция");
         final VisSlider maxDistSlider = new VisSlider(0, 18, 1, false);
         maxDistSlider.setValue(config.getMaxGeneticDistance());
         final VisLabel maxDistVal = new VisLabel(String.valueOf(config.getMaxGeneticDistance()));
@@ -151,52 +281,52 @@ public class SettingsWindow extends VisWindow {
             }
         });
 
-        contentTable.add(minDistName).width(150f);
-        contentTable.add(minDistSlider).width(160f);
-        contentTable.add(minDistVal).width(65f).row();
+        contentTable.add(minDistName).width(165f);
+        contentTable.add(minDistSlider).width(150f);
+        contentTable.add(minDistVal).width(60f).row();
 
-        contentTable.add(maxDistName).width(150f);
-        contentTable.add(maxDistSlider).width(160f);
-        contentTable.add(maxDistVal).width(65f).row();
+        contentTable.add(maxDistName).width(165f);
+        contentTable.add(maxDistSlider).width(150f);
+        contentTable.add(maxDistVal).width(60f).row();
 
-        final VisCheckBox barrierCheck = new VisCheckBox("Strict Species Barrier", config.isStrictBarrier());
+        final VisCheckBox barrierCheck = new VisCheckBox("Строгий видовой барьер", config.isStrictBarrier());
         barrierCheck.addListener(new ChangeListener() {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
                 config.setStrictBarrier(barrierCheck.isChecked());
             }
         });
-        contentTable.add(barrierCheck).colspan(3).padTop(2f).row();
+        contentTable.add(barrierCheck).colspan(3).padTop(4f).row();
+    }
 
-        addSectionHeader("Colors & Theme");
-        addFloatSlider("Age Darkening", 0f, 0.85f, 0.05f, "%.2f",
+    private void buildColorsTab() {
+        addSectionHeader("Палитра и отображение");
+        addFloatSlider("Затемнение от возраста", 0f, 0.85f, 0.05f, "%.2f",
             config::getAgeDarkening, config::setAgeDarkening);
 
-        // Кнопки пресетов палитр
         VisTable presetsRow = new VisTable();
-        addThemeButton(presetsRow, "Bio Lab", () -> {
+        addThemeButton(presetsRow, "Биолаб", () -> {
             config.applyBioLabPalette();
             rebuildControls();
             pack();
         });
-        addThemeButton(presetsRow, "Cyber", () -> {
+        addThemeButton(presetsRow, "Кибер", () -> {
             config.applyCyberNeonPalette();
             rebuildControls();
             pack();
         });
-        addThemeButton(presetsRow, "Thermal", () -> {
+        addThemeButton(presetsRow, "Термо", () -> {
             config.applyThermalPalette();
             rebuildControls();
             pack();
         });
-        addThemeButton(presetsRow, "Mono", () -> {
+        addThemeButton(presetsRow, "Моно", () -> {
             config.applyMonochromePalette();
             rebuildControls();
             pack();
         });
-        contentTable.add(presetsRow).colspan(3).center().padTop(2f).row();
+        contentTable.add(presetsRow).colspan(3).center().padTop(4f).row();
 
-        // Кнопки выбора редактируемого фенотипа
         VisTable targetRow = new VisTable();
         for (final ColorTarget target : ColorTarget.values()) {
             VisTextButton btn = new VisTextButton(target.label);
@@ -213,62 +343,25 @@ public class SettingsWindow extends VisWindow {
             });
             targetRow.add(btn).padRight(4f);
         }
-        contentTable.add(targetRow).colspan(3).center().padTop(2f).row();
+        contentTable.add(targetRow).colspan(3).center().padTop(4f).row();
 
-        // RGB-слайдеры для выбранного фенотипа + индикатор образца цвета
         final Color activeColor = getActiveColor();
-        final VisLabel previewSwatch = new VisLabel(" [ ■ SAMPLE ] ");
+        final VisLabel previewSwatch = new VisLabel(" [ ■ ОБРАЗЕЦ ] ");
         previewSwatch.setColor(activeColor);
         contentTable.add(previewSwatch).colspan(3).center().row();
 
-        addColorChannelSlider("Color Red", () -> activeColor.r, val -> {
+        addColorChannelSlider("Красный (R)", () -> activeColor.r, val -> {
             activeColor.r = val;
             previewSwatch.setColor(activeColor);
         });
-        addColorChannelSlider("Color Green", () -> activeColor.g, val -> {
+        addColorChannelSlider("Зелёный (G)", () -> activeColor.g, val -> {
             activeColor.g = val;
             previewSwatch.setColor(activeColor);
         });
-        addColorChannelSlider("Color Blue", () -> activeColor.b, val -> {
+        addColorChannelSlider("Синий (B)", () -> activeColor.b, val -> {
             activeColor.b = val;
             previewSwatch.setColor(activeColor);
         });
-
-        addSectionHeader("Initial Seeding (Restart)");
-        addFloatSlider("Initial Density", 0.01f, 0.30f, 0.01f, "%.2f",
-            config::getInitialDensity, config::setInitialDensity);
-        addIntSlider("Cluster Radius", EvolutionConfig.MIN_CLUSTER_RADIUS, EvolutionConfig.MAX_CLUSTER_RADIUS, 1,
-            config::getClusterRadius, config::setClusterRadius);
-        addFloatSlider("Cluster Density", 0.05f, 1f, 0.02f, "%.2f",
-            config::getClusterLocalDensity, config::setClusterLocalDensity);
-        addFloatSlider("Initial Mutants", 0f, 0.5f, 0.01f, "%.2f",
-            config::getInitialMutantRatio, config::setInitialMutantRatio);
-
-        VisTable buttonsRow = new VisTable();
-        VisTextButton resetDefaultsBtn = new VisTextButton("Reset Defaults");
-        resetDefaultsBtn.addListener(new ChangeListener() {
-            @Override
-            public void changed(ChangeEvent event, Actor actor) {
-                config.resetToDefaults();
-                rebuildControls();
-                pack();
-                if (onResetCallback != null) {
-                    onResetCallback.run();
-                }
-            }
-        });
-
-        VisTextButton restartFieldBtn = new VisTextButton("Restart Field");
-        restartFieldBtn.addListener(new ChangeListener() {
-            @Override
-            public void changed(ChangeEvent event, Actor actor) {
-                gridModel.randomize();
-            }
-        });
-
-        buttonsRow.add(resetDefaultsBtn).padRight(10f);
-        buttonsRow.add(restartFieldBtn);
-        contentTable.add(buttonsRow).colspan(3).center().padTop(8f).padBottom(6f).row();
     }
 
     private void addThemeButton(VisTable row, String title, Runnable action) {
@@ -280,6 +373,14 @@ public class SettingsWindow extends VisWindow {
             }
         });
         row.add(btn).padRight(5f);
+    }
+
+    @Override
+    public void setVisible(boolean visible) {
+        super.setVisible(visible);
+        if (!visible && getStage() != null) {
+            getStage().setScrollFocus(null);
+        }
     }
 
     private void addColorChannelSlider(String name, Supplier<Float> getter, Consumer<Float> setter) {
@@ -308,9 +409,9 @@ public class SettingsWindow extends VisWindow {
             }
         });
 
-        contentTable.add(nameLabel).width(150f);
-        contentTable.add(slider).width(160f);
-        contentTable.add(valueLabel).width(65f).row();
+        contentTable.add(nameLabel).width(165f);
+        contentTable.add(slider).width(150f);
+        contentTable.add(valueLabel).width(60f).row();
     }
 
     private void addFloatSlider(String name, float min, float max, float step, String format,
@@ -329,8 +430,8 @@ public class SettingsWindow extends VisWindow {
             }
         });
 
-        contentTable.add(nameLabel).width(150f);
-        contentTable.add(slider).width(160f);
-        contentTable.add(valueLabel).width(65f).row();
+        contentTable.add(nameLabel).width(165f);
+        contentTable.add(slider).width(150f);
+        contentTable.add(valueLabel).width(60f).row();
     }
 }

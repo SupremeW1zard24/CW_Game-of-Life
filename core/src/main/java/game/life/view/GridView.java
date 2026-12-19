@@ -10,6 +10,8 @@ import game.life.model.GridModel;
 
 public class GridView {
     private static final Color GRID_LINE_COLOR = new Color(0.11f, 0.15f, 0.14f, 1f);
+    private static final Color WORLD_BORDER_COLOR = new Color(0.32f, 0.78f, 0.62f, 1f);
+    private static final Color FIELD_BG_COLOR = new Color(0.04f, 0.06f, 0.06f, 1f);
 
     private final GridModel gridModel;
     private final float cellSize;
@@ -36,6 +38,9 @@ public class GridView {
         camera.update();
         shapeRenderer.setProjectionMatrix(camera.combined);
 
+        float worldWidth = gridModel.getWidth() * cellSize;
+        float worldHeight = gridModel.getHeight() * cellSize;
+
         float halfWidth = (camera.viewportWidth * camera.zoom) * 0.5f;
         float halfHeight = (camera.viewportHeight * camera.zoom) * 0.5f;
 
@@ -47,6 +52,10 @@ public class GridView {
         EvolutionConfig config = gridModel.getConfig();
 
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
+        // Фон самого поля (темнее внешнего фона экрана)
+        shapeRenderer.setColor(FIELD_BG_COLOR);
+        shapeRenderer.rect(0f, 0f, worldWidth, worldHeight);
+
         for (int y = startY; y < endY; y++) {
             for (int x = startX; x < endX; x++) {
                 int cell = gridModel.getCurrentAt(x, y);
@@ -74,6 +83,12 @@ public class GridView {
             }
             shapeRenderer.end();
         }
+
+        // Выделенная граница поля (видна при любом масштабе)
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        shapeRenderer.setColor(WORLD_BORDER_COLOR);
+        shapeRenderer.rect(0f, 0f, worldWidth, worldHeight);
+        shapeRenderer.end();
     }
 
     public void dispose() {
