@@ -87,7 +87,7 @@ public class GridView {
         EvolutionConfig config = gridModel.getConfig();
 
         shapeRenderer.begin(ShapeRenderer.ShapeType.Filled);
-        // Фон самого поля (темнее внешнего фона экрана)
+        // Фон самого поля
         shapeRenderer.setColor(FIELD_BG_COLOR);
         shapeRenderer.rect(0f, 0f, worldWidth, worldHeight);
 
@@ -119,7 +119,7 @@ public class GridView {
             shapeRenderer.end();
         }
 
-        // Выделенная граница поля (видна при любом масштабе)
+        // Выделенная граница поля
         shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
         shapeRenderer.setColor(WORLD_BORDER_COLOR);
         shapeRenderer.rect(0f, 0f, worldWidth, worldHeight);

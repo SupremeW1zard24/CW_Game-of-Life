@@ -84,7 +84,7 @@ public final class SaveManager {
             writeColor(out, config.getResilienceColor());
             writeColor(out, config.getInfectedColor());
 
-            // Все клетки поля. Жизнь, 18-битный геном, возраст, таймер вируса)
+            // Все клетки поля. Жизнь, 18-битный геном, возраст, таймер вируса
             for (int cell : cells) {
                 out.writeInt(cell);
             }

@@ -26,7 +26,6 @@ public class GridController extends InputAdapter {
     private int hoverGridY = -1;
     private boolean hoverInside = false;
 
-    // Генетика кисти
     private int brushFertility = 4;
     private int brushImmunity = 1;
     private int brushResilience = 2;
