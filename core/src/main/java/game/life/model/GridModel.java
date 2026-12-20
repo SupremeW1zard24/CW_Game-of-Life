@@ -115,6 +115,14 @@ public final class GridModel {
         return count;
     }
 
+    public void setCellAt(int x, int y, int cell) {
+        int idx = indexOf(x, y);
+        currentGrid[idx] = cell;
+        if (CellModel.isAlive(cell)) {
+            suppressSporesAfterClear = false;
+        }
+    }
+
     public void clear() {
         for (int i = 0; i < currentGrid.length; i++) {
             currentGrid[i] = CellModel.createDefault(false);
@@ -444,5 +452,29 @@ public final class GridModel {
 
     public EvolutionConfig getConfig() {
         return config;
+    }
+
+    public int[] getCurrentGridCopy() {
+        int[] copy = new int[currentGrid.length];
+        System.arraycopy(currentGrid, 0, copy, 0, currentGrid.length);
+        return copy;
+    }
+
+    public boolean isSuppressSporesAfterClear() {
+        return suppressSporesAfterClear;
+    }
+
+    public void loadState(int newWidth, int newHeight, int[] loadedCells, boolean suppressSpores) {
+        if (newWidth <= 0 || newHeight <= 0 || loadedCells == null || loadedCells.length != newWidth * newHeight) {
+            throw new IllegalArgumentException("Invalid grid state");
+        }
+        this.width = newWidth;
+        this.height = newHeight;
+        this.currentGrid = loadedCells;
+        this.nextGrid = new int[newWidth * newHeight];
+        for (int i = 0; i < nextGrid.length; i++) {
+            nextGrid[i] = CellModel.createDefault(false);
+        }
+        this.suppressSporesAfterClear = suppressSpores;
     }
 }

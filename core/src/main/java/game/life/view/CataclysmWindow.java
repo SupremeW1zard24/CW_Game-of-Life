@@ -43,9 +43,6 @@ public class CataclysmWindow extends VisWindow {
             @Override
             public void changed(ChangeEvent event, Actor actor) {
                 setVisible(false);
-                if (clickMode) {
-                    gridController.setCataclysmClickHandler(null);
-                }
             }
         });
         getTitleTable().add(closeButton).padRight(2f);
@@ -64,6 +61,9 @@ public class CataclysmWindow extends VisWindow {
             public void changed(ChangeEvent event, Actor actor) {
                 impactRadius = Math.round(radiusSlider.getValue());
                 radiusValue.setText(String.valueOf(impactRadius));
+                if (clickMode && isVisible()) {
+                    gridController.setCataclysmTargeting(true, impactRadius);
+                }
             }
         });
 
@@ -141,9 +141,11 @@ public class CataclysmWindow extends VisWindow {
     private void updateClickHandler() {
         if (clickMode && isVisible()) {
             gridController.setCataclysmClickHandler((gx, gy) -> triggerAt(activeType, gx, gy));
+            gridController.setCataclysmTargeting(true, impactRadius);
             statusLabel.setText("Клик: " + activeType.label);
         } else {
             gridController.setCataclysmClickHandler(null);
+            gridController.setCataclysmTargeting(false, 0);
             statusLabel.setText("Режим: случайное место");
         }
     }

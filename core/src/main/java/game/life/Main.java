@@ -16,6 +16,7 @@ import game.life.controller.CameraController;
 import game.life.controller.GridController;
 import game.life.model.EvolutionConfig;
 import game.life.model.GridModel;
+import game.life.view.BrushWindow;
 import game.life.view.CataclysmWindow;
 import game.life.view.GridView;
 import game.life.view.SettingsWindow;
@@ -32,6 +33,7 @@ public class Main extends ApplicationAdapter {
     private GridController gridController;
     private SettingsWindow settingsWindow;
     private CataclysmWindow cataclysmWindow;
+    private BrushWindow brushWindow;
 
     private float timer = 0f;
     private boolean isPaused = false;
@@ -44,6 +46,7 @@ public class Main extends ApplicationAdapter {
 
         VisUI.setSkipGdxVersionCheck(true);
         VisUI.load(SkinScale.X1);
+        com.kotcrab.vis.ui.widget.file.FileChooser.setDefaultPrefsName("game.life.filechooser");
 
         stage = new Stage(new ScreenViewport());
         cameraController = new CameraController(
@@ -120,6 +123,11 @@ public class Main extends ApplicationAdapter {
         );
         stage.addActor(cataclysmWindow);
 
+        brushWindow = new BrushWindow(gridController);
+        brushWindow.setVisible(false);
+        brushWindow.setPosition(10f, Math.max(10f, Gdx.graphics.getHeight() - brushWindow.getHeight() - 55f));
+        stage.addActor(brushWindow);
+
         final VisTextButton cataclysmButton = new VisTextButton("Катаклизмы");
         cataclysmButton.addListener(new ChangeListener() {
             @Override
@@ -142,6 +150,13 @@ public class Main extends ApplicationAdapter {
                 boolean newState = !gridController.isEnabled();
                 gridController.setEnabled(newState);
                 drawButton.setText(newState ? "Кисть: ВКЛ" : "Кисть: ВЫКЛ");
+
+                if (brushWindow != null) {
+                    brushWindow.setVisible(newState);
+                    if (newState) {
+                        brushWindow.toFront();
+                    }
+                }
 
                 if (newState && !isPaused) {
                     isPaused = true;
@@ -173,6 +188,7 @@ public class Main extends ApplicationAdapter {
             }
         }
         gridView.render();
+        gridView.renderReticle(gridController);
         stage.act(Math.min(Gdx.graphics.getDeltaTime(), 1 / 30f));
         stage.draw();
     }

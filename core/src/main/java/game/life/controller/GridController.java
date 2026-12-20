@@ -3,7 +3,9 @@ package game.life.controller;
 import com.badlogic.gdx.Input;
 import com.badlogic.gdx.InputAdapter;
 import com.badlogic.gdx.graphics.OrthographicCamera;
+import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector3;
+import game.life.model.CellModel;
 import game.life.model.GridModel;
 import java.util.function.BiConsumer;
 
@@ -18,6 +20,17 @@ public class GridController extends InputAdapter {
     private boolean isEnabled = false;
     private boolean paintState = true;
     private boolean isPainting = false;
+    private int cataclysmRadius = 0;
+    private boolean cataclysmTargeting = false;
+    private int hoverGridX = -1;
+    private int hoverGridY = -1;
+    private boolean hoverInside = false;
+
+    // Генетика кисти
+    private int brushFertility = 4;
+    private int brushImmunity = 1;
+    private int brushResilience = 2;
+    private boolean brushInfected = false;
 
     private BiConsumer<Integer, Integer> cataclysmClickHandler;
 
@@ -25,6 +38,36 @@ public class GridController extends InputAdapter {
         this.gridModel = gridModel;
         this.camera = camera;
         this.cellSize = cellSize;
+    }
+
+    public void setCataclysmTargeting(boolean active, int radius) {
+        this.cataclysmTargeting = active;
+        this.cataclysmRadius = radius;
+        if (!active) {
+            hoverInside = false;
+        }
+    }
+
+    public boolean isCataclysmTargeting() {
+        return cataclysmTargeting;
+    }
+
+    public int getCataclysmRadius() {
+        return cataclysmRadius;
+    }
+
+    @Override
+    public boolean mouseMoved(int screenX, int screenY) {
+        if (!cataclysmTargeting) {
+            hoverInside = false;
+            return false;
+        }
+        hoverInside = updateGridCords(screenX, screenY);
+        if (hoverInside) {
+            hoverGridX = gridX;
+            hoverGridY = gridY;
+        }
+        return false;
     }
 
     public void setEnabled(boolean enabled) {
@@ -36,6 +79,29 @@ public class GridController extends InputAdapter {
 
     public boolean isEnabled() {
         return isEnabled;
+    }
+
+    public void setBrushGenetics(int fertility, int immunity, int resilience, boolean infected) {
+        this.brushFertility = MathUtils.clamp(fertility, 0, 6);
+        this.brushImmunity = MathUtils.clamp(immunity, 0, 6);
+        this.brushResilience = MathUtils.clamp(resilience, 0, 6);
+        this.brushInfected = infected;
+    }
+
+    public int getBrushFertility() {
+        return brushFertility;
+    }
+
+    public int getBrushImmunity() {
+        return brushImmunity;
+    }
+
+    public int getBrushResilience() {
+        return brushResilience;
+    }
+
+    public boolean isBrushInfected() {
+        return brushInfected;
     }
 
     public void setCataclysmClickHandler(BiConsumer<Integer, Integer> handler) {
@@ -65,7 +131,7 @@ public class GridController extends InputAdapter {
 
         if (updateGridCords(screenX, screenY)) {
             paintState = !gridModel.isAliveAt(gridX, gridY);
-            gridModel.setAliveAt(gridX, gridY, paintState);
+            applyBrush(gridX, gridY);
             isPainting = true;
             return true;
         }
@@ -77,7 +143,7 @@ public class GridController extends InputAdapter {
         if (cataclysmClickHandler != null || !isEnabled || !isPainting) return false;
 
         if (updateGridCords(screenX, screenY)) {
-            gridModel.setAliveAt(gridX, gridY, paintState);
+            applyBrush(gridX, gridY);
             return true;
         }
         return false;
@@ -90,6 +156,16 @@ public class GridController extends InputAdapter {
             return true;
         }
         return false;
+    }
+
+    private void applyBrush(int x, int y) {
+        if (paintState) {
+            int virusTimer = brushInfected ? Math.max(1, gridModel.getConfig().getVirusDuration()) : 0;
+            int cell = CellModel.createCustom(true, brushFertility, brushImmunity, brushResilience, virusTimer);
+            gridModel.setCellAt(x, y, cell);
+        } else {
+            gridModel.setAliveAt(x, y, false);
+        }
     }
 
     private boolean updateGridCords(int screenX, int screenY) {

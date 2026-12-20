@@ -148,6 +148,26 @@ public final class CellModel {
         return (cell & ~VIRUS_MASK) | ((timer - 1) << VIRUS_SHIFT);
     }
 
+    public static int createCustom(boolean alive, int fertility, int immunity, int resilience, int virusDuration) {
+        int f = MathUtils.clamp(fertility, 0, 6);
+        int i = MathUtils.clamp(immunity, 0, 6);
+        int r = MathUtils.clamp(resilience, 0, 6);
+
+        int fMask = (f == 0) ? 0 : ((1 << f) - 1);
+        int iMask = (i == 0) ? 0 : ((1 << i) - 1);
+        int rMask = (r == 0) ? 0 : ((1 << r) - 1);
+
+        int cell = (fMask << FERTILITY_SHIFT) | (iMask << IMMUNITY_SHIFT) | (rMask << RESILIENCE_SHIFT);
+
+        if (alive) {
+            cell |= ALIVE_BIT;
+            if (virusDuration > 0) {
+                cell = infect(cell, virusDuration);
+            }
+        }
+        return cell;
+    }
+
     public static int evolveFromNeighbours(int[] neighbours, int count, EvolutionConfig config) {
         if (config == null) {
             config = new EvolutionConfig();

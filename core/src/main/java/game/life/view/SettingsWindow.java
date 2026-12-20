@@ -1,20 +1,27 @@
 package game.life.view;
 
+import com.badlogic.gdx.files.FileHandle;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.InputListener;
 import com.badlogic.gdx.scenes.scene2d.utils.ChangeListener;
+import com.badlogic.gdx.utils.Array;
 import com.kotcrab.vis.ui.widget.VisCheckBox;
+import com.kotcrab.vis.ui.widget.VisDialog;
 import com.kotcrab.vis.ui.widget.VisLabel;
 import com.kotcrab.vis.ui.widget.VisScrollPane;
 import com.kotcrab.vis.ui.widget.VisSlider;
 import com.kotcrab.vis.ui.widget.VisTable;
 import com.kotcrab.vis.ui.widget.VisTextButton;
 import com.kotcrab.vis.ui.widget.VisWindow;
+import com.kotcrab.vis.ui.widget.file.FileChooser;
+import com.kotcrab.vis.ui.widget.file.FileChooserAdapter;
+import com.kotcrab.vis.ui.widget.file.FileTypeFilter;
 import game.life.model.CellModel;
 import game.life.model.EvolutionConfig;
 import game.life.model.GridModel;
+import game.life.model.SaveManager;
 import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -167,8 +174,104 @@ public class SettingsWindow extends VisWindow {
             }
         });
 
+        VisTextButton saveBtn = new VisTextButton("Сохранить поле...");
+        saveBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                openSaveDialog();
+            }
+        });
+
+        VisTextButton loadBtn = new VisTextButton("Загрузить поле...");
+        loadBtn.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                openLoadDialog();
+            }
+        });
+
         footerTable.add(resetDefaultsBtn);
-        footerTable.add(restartFieldBtn);
+        footerTable.add(restartFieldBtn).row();
+        footerTable.add(saveBtn).fillX();
+        footerTable.add(loadBtn).fillX();
+    }
+
+    private FileTypeFilter createSaveFilter() {
+        FileTypeFilter filter = new FileTypeFilter(true);
+        filter.addRule("Сохранение GameOfLife (*.golsave)", "golsave");
+        return filter;
+    }
+
+    private void openSaveDialog() {
+        if (getStage() == null) return;
+
+        FileChooser chooser = new FileChooser(FileChooser.Mode.SAVE);
+        chooser.setSelectionMode(FileChooser.SelectionMode.FILES);
+        chooser.setFileTypeFilter(createSaveFilter());
+        chooser.setListener(new FileChooserAdapter() {
+            @Override
+            public void selected(Array<FileHandle> files) {
+                if (getStage() != null) getStage().setScrollFocus(null);
+                if (files.isEmpty()) return;
+
+                FileHandle file = files.first();
+                if (!"golsave".equalsIgnoreCase(file.extension())) {
+                    file = file.sibling(file.name() + ".golsave");
+                }
+                SaveManager.SaveResult result = SaveManager.save(gridModel, file);
+                showMessageDialog(result.success ? "Сохранение" : "Ошибка", result.message);
+            }
+
+            @Override
+            public void canceled() {
+                if (getStage() != null) getStage().setScrollFocus(null);
+            }
+        });
+
+        getStage().addActor(chooser.fadeIn());
+    }
+
+    private void openLoadDialog() {
+        if (getStage() == null) return;
+
+        FileChooser chooser = new FileChooser(FileChooser.Mode.OPEN);
+        chooser.setSelectionMode(FileChooser.SelectionMode.FILES);
+        chooser.setFileTypeFilter(createSaveFilter());
+        chooser.setListener(new FileChooserAdapter() {
+            @Override
+            public void selected(Array<FileHandle> files) {
+                if (getStage() != null) getStage().setScrollFocus(null);
+                if (files.isEmpty()) return;
+
+                FileHandle file = files.first();
+                SaveManager.SaveResult result = SaveManager.load(gridModel, file);
+                if (result.success) {
+                    rebuildControls();
+                    pack();
+                    if (onGridResizeCallback != null) {
+                        onGridResizeCallback.run();
+                    }
+                } else {
+                    showMessageDialog("Ошибка загрузки", result.message);
+                }
+            }
+
+            @Override
+            public void canceled() {
+                if (getStage() != null) getStage().setScrollFocus(null);
+            }
+        });
+
+        getStage().addActor(chooser.fadeIn());
+    }
+
+    private void showMessageDialog(String title, String message) {
+        if (getStage() == null) return;
+
+        VisDialog dialog = new VisDialog(title);
+        dialog.text(message);
+        dialog.button("ОК");
+        dialog.show(getStage());
     }
 
     private void rebuildControls() {
@@ -188,7 +291,7 @@ public class SettingsWindow extends VisWindow {
     }
 
     private void buildSimulationTab() {
-        addSectionHeader("Размер поля (без перезапуска)");
+        addSectionHeader("Размер поля");
         addIntSlider("Ширина поля", EvolutionConfig.MIN_GRID_SIZE, EvolutionConfig.MAX_GRID_SIZE, 10,
             config::getGridWidth, val -> {
                 config.setGridWidth(val);
@@ -216,6 +319,12 @@ public class SettingsWindow extends VisWindow {
 
         final VisCheckBox sporesCheck = new VisCheckBox("Авто-появление спор при вымирании",
             config.isAutoSporesEnabled());
+        sporesCheck.addListener(new ChangeListener() {
+            @Override
+            public void changed(ChangeEvent event, Actor actor) {
+                config.setAutoSporesEnabled(sporesCheck.isChecked());
+            }
+        });
         contentTable.add(sporesCheck).colspan(3).padTop(4f).row();
 
         addSectionHeader("Начальный посев (при перезапуске)");

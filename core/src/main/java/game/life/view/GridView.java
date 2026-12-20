@@ -7,11 +7,15 @@ import com.badlogic.gdx.graphics.glutils.ShapeRenderer;
 import com.badlogic.gdx.math.MathUtils;
 import game.life.model.EvolutionConfig;
 import game.life.model.GridModel;
+import com.badlogic.gdx.math.Vector3;
+import game.life.controller.GridController;
 
 public class GridView {
     private static final Color GRID_LINE_COLOR = new Color(0.11f, 0.15f, 0.14f, 1f);
     private static final Color WORLD_BORDER_COLOR = new Color(0.32f, 0.78f, 0.62f, 1f);
     private static final Color FIELD_BG_COLOR = new Color(0.04f, 0.06f, 0.06f, 1f);
+    private static final Color RETICLE_COLOR = new Color(0.96f, 0.35f, 0.35f, 0.85f);
+    private final Vector3 reticleWorldPos = new Vector3();
 
     private final GridModel gridModel;
     private final float cellSize;
@@ -32,6 +36,37 @@ public class GridView {
     public void centerCamera() {
         camera.position.set((gridModel.getWidth() * cellSize) * 0.5f, (gridModel.getHeight() * cellSize) * 0.5f, 0f);
         camera.update();
+    }
+
+    public void renderReticle(GridController gridController) {
+        if (gridController == null || !gridController.isCataclysmTargeting()) {
+            return;
+        }
+
+        camera.update();
+        reticleWorldPos.set(Gdx.input.getX(), Gdx.input.getY(), 0f);
+        camera.unproject(reticleWorldPos);
+
+        int gx = (int) Math.floor(reticleWorldPos.x / cellSize);
+        int gy = (int) Math.floor(reticleWorldPos.y / cellSize);
+
+        if (gx < 0 || gx >= gridModel.getWidth() || gy < 0 || gy >= gridModel.getHeight()) {
+            return;
+        }
+
+        float cx = (gx + 0.5f) * cellSize;
+        float cy = (gy + 0.5f) * cellSize;
+        float radiusPx = gridController.getCataclysmRadius() * cellSize;
+
+        shapeRenderer.setProjectionMatrix(camera.combined);
+        shapeRenderer.begin(ShapeRenderer.ShapeType.Line);
+        shapeRenderer.setColor(RETICLE_COLOR);
+        shapeRenderer.circle(cx, cy, radiusPx, 48);
+
+        float crossSize = Math.max(cellSize * 1.5f, 6f * camera.zoom);
+        shapeRenderer.line(cx - crossSize, cy, cx + crossSize, cy);
+        shapeRenderer.line(cx, cy - crossSize, cx, cy + crossSize);
+        shapeRenderer.end();
     }
 
     public void render() {
